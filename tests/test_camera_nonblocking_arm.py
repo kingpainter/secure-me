@@ -92,3 +92,68 @@ async def test_poe_off_enables_recording_after_warmup():
         if c.kwargs.get("action", "").startswith("recording_on")
     ]
     assert len(recording_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_disarm_returns_before_poe_off():
+    cam = _camera(auto_record=True, recording_entities=["select.recording"])
+    cam.async_call_service_with_retry = AsyncMock(return_value=True)
+
+    result = await asyncio.wait_for(cam.async_disarm(), timeout=2)
+
+    assert result is True
+    assert cam._post_disarm_task is not None
+    assert not cam._post_disarm_task.done()
+    poe_calls = [
+        c
+        for c in cam.async_call_service_with_retry.await_args_list
+        if c.kwargs.get("action", "").startswith("poe_off")
+    ]
+    assert poe_calls == []
+    await cam.async_shutdown()
+
+
+@pytest.mark.asyncio
+async def test_poe_off_runs_after_disarm_delay():
+    cam = _camera()
+    cam.async_call_service_with_retry = AsyncMock(return_value=True)
+
+    with patch(
+        "custom_components.secure_me.modules.camera.asyncio.sleep",
+        new=AsyncMock(),
+    ):
+        await cam.async_disarm()
+        assert cam._post_disarm_task is not None
+        await cam._post_disarm_task
+
+    poe_calls = [
+        c
+        for c in cam.async_call_service_with_retry.await_args_list
+        if c.kwargs.get("action", "").startswith("poe_off")
+    ]
+    assert len(poe_calls) == 1
+    assert poe_calls[0].kwargs["target"] == {"entity_id": "switch.poe"}
+
+
+@pytest.mark.asyncio
+async def test_rearm_cancels_pending_poe_off():
+    cam = _camera()
+    cam.async_call_service_with_retry = AsyncMock(return_value=True)
+
+    await cam.async_disarm()
+    task = cam._post_disarm_task
+    assert task is not None
+
+    # POE is still on during the disarm window, so arm takes the fast path.
+    with patch.object(cam, "_check_poe_status", AsyncMock(return_value=True)):
+        await cam.async_arm("away")
+    await asyncio.gather(task, return_exceptions=True)
+
+    assert task.cancelled()
+    assert cam._post_disarm_task is None
+    poe_calls = [
+        c
+        for c in cam.async_call_service_with_retry.await_args_list
+        if c.kwargs.get("action", "").startswith("poe_off")
+    ]
+    assert poe_calls == []
