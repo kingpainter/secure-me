@@ -41,9 +41,6 @@ jobs:
 
       - name: Run tests
         run: |
-          pytest tests/ --tb=short -v \
-            --ignore=tests/test_coordinator_trigger.py \
-            --ignore=tests/test_auto_actions_engine_timer_expansion.py \
-            --ignore=tests/test_module_integration_coordination.py
+          pytest tests/ --tb=short -v
         env:
           PYTHONPATH: ${{ github.workspace }}

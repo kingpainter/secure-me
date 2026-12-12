@@ -190,6 +190,9 @@ async def ws_save_sensors(
     coordinator = _get_coordinator(hass)
     if coordinator:
         _LOGGER.info("Sensors updated, syncing with zone manager")
+        # Explicit reload so zone manager does not depend on sharing the
+        # same dict object with the store.
+        coordinator.zone_manager.load_sensor_configs(store.get_sensors())
         # Fix 3 (secure_me_implementering.md): a saved sensor set can add or
         # remove configured entities, which changes the battery-list scope --
         # without this, a newly added sensor's battery wouldn't show up for
@@ -700,7 +703,9 @@ async def ws_hide_sensor(
         }
     else:
         cfg = dict(sensors.get(entity_id, {}))
-        cfg.pop("excluded", None)
+        # F-3: the bulk save merges per field, so removing the key would not
+        # clear it in the store. Set it to False instead.
+        cfg["excluded"] = False
         sensors[entity_id] = cfg
     await store.async_save_sensors_bulk(sensors)
     # Fix 3: hiding/unhiding a sensor changes the configured-entity set.

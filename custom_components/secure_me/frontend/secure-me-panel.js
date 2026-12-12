@@ -767,13 +767,9 @@ class SecureMePanelCore extends HTMLElement {
     if (!sensor) return;
     sensor.enabled = !sensor.enabled;
 
-    // Build bulk save object
-    const bulk = {};
-    for (const s of this._data.sensors) {
-      if (s.enabled) {
-        bulk[s.entity_id] = { enabled: true, sensor_type: s.sensor_type };
-      }
-    }
+    // F-3: send only the toggled sensor. The backend merges per entity and
+    // per field, so other sensors and their settings are left untouched.
+    const bulk = { [entityId]: { enabled: !!sensor.enabled } };
     await this._callWS("save_sensors", { sensors: bulk });
     this._render();
   }

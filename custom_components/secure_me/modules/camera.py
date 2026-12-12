@@ -31,6 +31,10 @@ class CameraModule(AlarmModule):
             config.get("poe_delay", DEFAULT_POE_DELAY)
         )
         self.auto_record = config.get("auto_record", False)
+        # B-18: the POE warm-up wait runs in this background task so that it
+        # does not block the sequential module dispatch (lock, lights, siren
+        # etc. must be armed without waiting for the cameras to boot).
+        self._post_arm_task: asyncio.Task[None] | None = None
 
         _LOGGER.info(
             "Camera module initialized: %d POE switches, %d cameras, delay=%ds",
@@ -49,20 +53,39 @@ class CameraModule(AlarmModule):
             _LOGGER.info(
                 "Camera module: POE already ON - skipping %ds delay", self.poe_delay
             )
-        else:
-            _LOGGER.info(
-                "Camera module: POE OFF - turning on, waiting %ds", self.poe_delay
+            await self._async_enable_recording()
+            _LOGGER.info("Camera module: Cameras activated")
+            return True
+
+        _LOGGER.info(
+            "Camera module: POE OFF - turning on, waiting %ds in background",
+            self.poe_delay,
+        )
+        for switch in self.poe_switches:
+            await self.async_call_service_with_retry(
+                "switch",
+                "turn_on",
+                target={"entity_id": switch},
+                action=f"poe_on:{switch}",
             )
-            for switch in self.poe_switches:
-                await self.async_call_service_with_retry(
-                    "switch",
-                    "turn_on",
-                    target={"entity_id": switch},
-                    action=f"poe_on:{switch}",
-                )
+        self._cancel_post_arm_task()
+        self._post_arm_task = asyncio.create_task(self._async_finish_poe_arm())
+        return True
+
+    async def _async_finish_poe_arm(self) -> None:
+        """Wait for cameras to boot, then enable recording. Runs in background."""
+        try:
             await asyncio.sleep(self.poe_delay)
             _LOGGER.info("Camera module: initialization complete")
+            await self._async_enable_recording()
+            _LOGGER.info("Camera module: Cameras activated")
+        except asyncio.CancelledError:
+            _LOGGER.info("Camera module: POE warm-up cancelled")
+            raise
+        finally:
+            self._post_arm_task = None
 
+    async def _async_enable_recording(self) -> None:
         if self.auto_record and self.recording_entities:
             for entity in self.recording_entities:
                 await self.async_call_service_with_retry(
@@ -73,12 +96,21 @@ class CameraModule(AlarmModule):
                     action=f"recording_on:{entity}",
                 )
 
-        _LOGGER.info("Camera module: Cameras activated")
-        return True
+    def _cancel_post_arm_task(self) -> None:
+        task = self._post_arm_task
+        if task is not None and not task.done():
+            task.cancel()
+        self._post_arm_task = None
+
+    async def async_shutdown(self) -> None:
+        self._cancel_post_arm_task()
+        await super().async_shutdown()
 
     async def async_disarm(self) -> bool:
         if not self.enabled:
             return True
+
+        self._cancel_post_arm_task()
 
         if self.recording_entities:
             for entity in self.recording_entities:

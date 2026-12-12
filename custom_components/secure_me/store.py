@@ -487,8 +487,18 @@ class SecureMeStore:
         return "contact"
 
     async def async_save_sensors_bulk(self, sensors: dict[str, Any]) -> None:
-        """Save multiple sensor configurations at once."""
-        self._data["sensors"] = sensors
+        """Merge sensor configurations per entity (F-3).
+
+        Only the entities sent are updated, and only the fields sent are
+        overwritten. Sensors and fields that are not in the call are kept, so a
+        partial save (e.g. toggling one sensor) can no longer wipe the settings
+        of every other sensor.
+        """
+        current = self._data.setdefault("sensors", {})
+        for entity_id, cfg in sensors.items():
+            if not isinstance(cfg, dict):
+                continue
+            current[entity_id] = {**current.get(entity_id, {}), **cfg}
         self._schedule_save()
 
     # ─── Sensor Groups (anti-masking) ────────────────────────────────────────
