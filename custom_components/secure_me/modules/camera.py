@@ -35,6 +35,8 @@ class CameraModule(AlarmModule):
         # does not block the sequential module dispatch (lock, lights, siren
         # etc. must be armed without waiting for the cameras to boot).
         self._post_arm_task: asyncio.Task[None] | None = None
+        # Same pattern for the POE power-off that follows a disarm.
+        self._post_disarm_task: asyncio.Task[None] | None = None
 
         _LOGGER.info(
             "Camera module initialized: %d POE switches, %d cameras, delay=%ds",
@@ -46,6 +48,9 @@ class CameraModule(AlarmModule):
     async def async_arm(self, mode: str) -> bool:
         if not self.enabled:
             return True
+
+        # A pending POE power-off from a disarm must not cut power after re-arm.
+        self._cancel_post_disarm_task()
 
         poe_was_on = await self._check_poe_status()
 
@@ -102,8 +107,34 @@ class CameraModule(AlarmModule):
             task.cancel()
         self._post_arm_task = None
 
+    async def _async_finish_poe_off(self) -> None:
+        """Wait for recording to stop, then cut POE. Runs in background (disarm)."""
+        try:
+            await asyncio.sleep(15)
+            for switch in self.poe_switches:
+                await self.async_call_service_with_retry(
+                    "switch",
+                    "turn_off",
+                    target={"entity_id": switch},
+                    action=f"poe_off:{switch}",
+                )
+            _LOGGER.info("Camera module: POE switched off")
+        except asyncio.CancelledError:
+            _LOGGER.info("Camera module: POE power-off cancelled")
+            raise
+        finally:
+            if self._post_disarm_task is asyncio.current_task():
+                self._post_disarm_task = None
+
+    def _cancel_post_disarm_task(self) -> None:
+        task = self._post_disarm_task
+        if task is not None and not task.done():
+            task.cancel()
+        self._post_disarm_task = None
+
     async def async_shutdown(self) -> None:
         self._cancel_post_arm_task()
+        self._cancel_post_disarm_task()
         await super().async_shutdown()
 
     async def async_disarm(self) -> bool:
@@ -122,17 +153,10 @@ class CameraModule(AlarmModule):
                     action=f"recording_off:{entity}",
                 )
 
-        await asyncio.sleep(15)
+        self._cancel_post_disarm_task()
+        self._post_disarm_task = asyncio.create_task(self._async_finish_poe_off())
 
-        for switch in self.poe_switches:
-            await self.async_call_service_with_retry(
-                "switch",
-                "turn_off",
-                target={"entity_id": switch},
-                action=f"poe_off:{switch}",
-            )
-
-        _LOGGER.info("Camera module: Cameras deactivated")
+        _LOGGER.info("Camera module: Cameras deactivated, POE off in background")
         return True
 
     async def async_trigger(self) -> bool:
