@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 import asyncio
 import logging
 from abc import ABC, abstractmethod

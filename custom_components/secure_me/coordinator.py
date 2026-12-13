@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 import asyncio
 import logging
 import time
@@ -22,7 +22,6 @@ from .const import (
     AUTH_FAILURE_WINDOW_SECONDS,
     AUTH_LOCKOUT_SECONDS,
     AUTH_MAX_FAILED_ATTEMPTS,
-    CONF_CODE,
     CONF_ENTRY_DELAY,
     CONF_EXIT_DELAY,
     CONF_TRIGGER_TIME,
@@ -126,7 +125,6 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             lockout=AUTH_LOCKOUT_SECONDS,
         )
 
-        self._code: str = config_entry.data.get(CONF_CODE, "")
         exit_delay = config_entry.data.get(CONF_EXIT_DELAY, 30)
         entry_delay = config_entry.data.get(CONF_ENTRY_DELAY, 30)
         trigger_time = config_entry.data.get(CONF_TRIGGER_TIME, DEFAULT_TRIGGER_TIME)
@@ -598,7 +596,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
                 "triggered_by": self._triggered_by,
                 "open_sensors": self.zone_manager.get_all_open_sensors(),
                 "triggered_zones": len(self.zone_manager.get_triggered_zones()),
-                "code_valid": bool(self._code),
+                "code_valid": self._code_required(),
                 "is_armed": self.state_machine.is_armed,
                 "is_arming": self.state_machine.is_arming,
                 "is_pending": self.state_machine.is_pending,
@@ -674,11 +672,6 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         return self.state_machine.entry_delay
 
     @property
-    def code(self) -> str:
-        """Return the code/PIN used to arm/disarm."""
-        return self._code
-
-    @property
     def armed_by(self) -> str | None:
         """Return who armed the alarm (None if not armed)."""
         return self._armed_by
@@ -735,30 +728,32 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
     # ── Code validation ──────────────────────────────────────────────────────
 
+    def _code_required(self) -> bool:
+        """A code is required whenever any user has one; every code belongs to a user.
+
+        Without a loaded store the answer is "required", so checks fail closed.
+        """
+        store = getattr(self, "store", None)
+        return store is None or store.has_code_users()
+
     def validate_code(self, code: str | None) -> bool:
-        """Validate code. Uses bcrypt if store has hashed codes.
+        """Validate code against the users in the store (bcrypt).
 
         Failed checks are counted by code_limiter. While it is locked out,
-        every check is refused without being evaluated. An empty global code
-        means no code is required, which is existing behaviour.
+        every check is refused without being evaluated.
         """
-        if not self._code:
+        if not self._code_required():
             return True
         if not code:
             return False
         if not self.code_limiter.allow_attempt():
             _LOGGER.warning("Code check refused: entry is locked out")
             return False
-        if hasattr(self, "store") and self.store:
-            ok = self.store.authenticate_user(code) is not None
-        else:
-            # Legacy fallback: store not loaded yet (very early in startup), so
-            # compare against the single plaintext code from the config entry.
-            # hmac.compare_digest avoids a timing side-channel that a naive `==`
-            # comparison has (early-exit on first mismatched byte).
-            import hmac
-
-            ok = hmac.compare_digest(code, self._code)
+        store = getattr(self, "store", None)
+        if store is None:
+            _LOGGER.warning("Code check refused: store not loaded")
+            return False
+        ok = store.authenticate_user(code) is not None
         self.record_code_result(ok)
         return ok
 
@@ -1281,7 +1276,6 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
     def update_config(self, config_data: dict[str, str | bool | int]) -> None:
         """Update configuration."""
-        self._code = str(config_data.get(CONF_CODE, self._code))
         exit_delay = int(
             config_data.get(CONF_EXIT_DELAY, self.state_machine.exit_delay)
         )

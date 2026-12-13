@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 import base64
 import concurrent.futures
 import logging
@@ -650,6 +650,29 @@ class SecureMeStore:
 
         self._data.setdefault("users", {})[user_id] = cfg
         await self.async_save()
+
+    def has_code_users(self) -> bool:
+        """True when at least one user has a PIN. The code requirement follows from this."""
+        return any(u.get("code") for u in self._data.get("users", {}).values())
+
+    async def async_migrate_global_code(self, code: str) -> bool:
+        """Turn a legacy global code into a user, since every code must have an owner.
+
+        Returns True when a new user was created. A code that already matches a
+        user is not duplicated.
+        """
+        if not code or self.authenticate_user(code) is not None:
+            return False
+        await self.async_save_user("", {"name": "Hovedkode", "code": code})
+        return True
+
+    def is_last_admin(self, user_id: str) -> bool:
+        """True when user_id is the only admin, so deleting it would leave none (1.10)."""
+        users = self._data.get("users", {})
+        target = users.get(user_id)
+        if not target or not target.get("admin"):
+            return False
+        return not any(uid != user_id and u.get("admin") for uid, u in users.items())
 
     async def async_delete_user(self, user_id: str) -> bool:
         """Delete a user."""

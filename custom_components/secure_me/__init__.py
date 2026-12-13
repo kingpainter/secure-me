@@ -1,4 +1,4 @@
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 """The Secure Me integration."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
 from .const import (
+    CONF_CODE,
     DEFAULT_NAME,
     DOMAIN,
     PLATFORMS,
@@ -62,6 +63,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: SecureMeConfigEntry) -> 
         hass.data[DOMAIN]["store"] = store
     else:
         store = hass.data[DOMAIN]["store"]
+
+    # Every code must belong to a user: move a legacy global code from the
+    # config entry (stored in plaintext) into the store, then remove it here.
+    legacy_code = entry.data.get(CONF_CODE, "")
+    if legacy_code:
+        if await store.async_migrate_global_code(legacy_code):
+            _LOGGER.info("Created a user from the legacy global code")
+        hass.config_entries.async_update_entry(
+            entry,
+            data={k: v for k, v in entry.data.items() if k != CONF_CODE},
+        )
 
     # Create coordinator for this entry
     coordinator = SecureMeCoordinator(hass, entry)

@@ -84,9 +84,10 @@ def test_lockout_seconds_is_whole_seconds():
 
 def _make_coordinator(code: str = "1234", store_result=None):
     coord = SecureMeCoordinator.__new__(SecureMeCoordinator)
-    coord._code = code
     coord.hass = MagicMock()
     coord.store = MagicMock()
+    # A code is required only when some user has one (every code belongs to a user).
+    coord.store.has_code_users.return_value = bool(code)
     coord.store.authenticate_user.return_value = store_result
     coord.code_limiter = _limiter(FakeClock())
     return coord
@@ -133,7 +134,7 @@ def test_empty_code_is_not_counted():
     coord.store.authenticate_user.assert_not_called()
 
 
-def test_no_global_code_skips_limiter_entirely():
+def test_no_code_users_skips_limiter_entirely():
     coord = _make_coordinator(code="")
     for _ in range(10):
         assert coord.validate_code("anything") is True

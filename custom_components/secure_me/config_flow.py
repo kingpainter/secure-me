@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from homeassistant import config_entries
 
 from .const import (
-    CONF_CODE,
     CONF_ENTRY_DELAY,
     CONF_EXIT_DELAY,
     CONF_TRIGGER_TIME,
@@ -24,7 +23,6 @@ if TYPE_CHECKING:
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
-        vol.Optional(CONF_CODE, default=""): str,
         vol.Optional(CONF_EXIT_DELAY, default=DEFAULT_EXIT_DELAY): vol.All(
             vol.Coerce(int), vol.Range(min=0, max=300)
         ),

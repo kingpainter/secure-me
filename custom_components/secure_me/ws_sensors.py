@@ -1,6 +1,6 @@
 """WebSocket API — Sensor, Zone and User commands for Secure Me."""
 
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 from __future__ import annotations
 
 import logging
@@ -432,6 +432,13 @@ async def ws_delete_user(
     store = _get_store(hass)
     if not store:
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
+        return
+
+    # 1.10: never remove the last admin. Admin-gated panel actions need one.
+    if store.is_last_admin(msg["user_id"]):
+        connection.send_error(
+            msg["id"], "last_admin", "Den sidste admin kan ikke slettes"
+        )
         return
 
     success = await store.async_delete_user(msg["user_id"])

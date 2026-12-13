@@ -59,7 +59,6 @@ class MockConfigEntry:
         self.entry_id = "test_entry_id_12345"
         self.title = "Secure Me"
         self.data = data or {
-            "code": "1234",
             "exit_delay": 30,
             "entry_delay": 30,
         }
@@ -208,4 +207,5 @@ def mock_store():
     """Create a mock store."""
     store = MagicMock()
     store.async_load = AsyncMock()
+    store.async_migrate_global_code = AsyncMock(return_value=False)
     return store

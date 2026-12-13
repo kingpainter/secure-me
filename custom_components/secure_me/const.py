@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-# VERSION = "2.3.0"
+# VERSION = "2.3.1"
 from homeassistant.const import Platform
 
 # Integration domain
 DOMAIN = "secure_me"
 
 # Version and device info
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 MANUFACTURER = "KingPainter"
 MODEL = "Secure Me Alarm System"
 

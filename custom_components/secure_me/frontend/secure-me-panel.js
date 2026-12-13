@@ -1,6 +1,6 @@
 /**
  * Secure Me - Configuration Panel
- * VERSION: 1.5.5
+ * VERSION: 2.3.1
  *
  * Custom panel for Home Assistant using vanilla Custom Elements.
  * Uses HA CSS custom properties for theme compatibility.
@@ -8,7 +8,7 @@
  */
 
 const DOMAIN = "secure_me";
-const VERSION = "2.3.0";
+const VERSION = "2.3.1";
 
 // === Styles ===
 const panelStyles = `
@@ -4070,6 +4070,14 @@ class SecureMePanelCore extends HTMLElement {
   async _saveLockConfig() {
     if (this._lockSaving) return;
     this._lockSaving = true;
+    try {
+      await this._doSaveLockConfig();
+    } finally {
+      this._lockSaving = false;
+    }
+  }
+
+  async _doSaveLockConfig() {
     const invalid = this._tempConfig.locks.filter(l => !l.entity_id);
     if (invalid.length > 0) { this._toast('Vælg en entitet for alle låse.', 'warning'); return; }
     const config = { enabled: true, locks: this._tempConfig.locks.map(l => ({ entity_id: l.entity_id, lock_on_arm: l.lock_on_arm, unlock_on_disarm: l.unlock_on_disarm, retry_attempts: l.retry_attempts, retry_delay: l.retry_delay })) };
@@ -4201,6 +4209,14 @@ class SecureMePanelCore extends HTMLElement {
   async _saveClimateConfig() {
     if (this._climateSaving) return;
     this._climateSaving = true;
+    try {
+      await this._doSaveClimateConfig();
+    } finally {
+      this._climateSaving = false;
+    }
+  }
+
+  async _doSaveClimateConfig() {
     const invalid = this._tempConfig.thermostats.filter(t => !t.entity_id);
     if (invalid.length > 0) { this._toast('Vælg en entitet for alle termostater.', 'warning'); return; }
     const config = { enabled: true, thermostats: this._tempConfig.thermostats.map(t => ({ entity_id: t.entity_id, arm_mode: t.arm_mode, disarm_mode: t.disarm_mode, eco_temp: t.eco_temp, comfort_temp: t.comfort_temp })) };
@@ -4358,6 +4374,14 @@ class SecureMePanelCore extends HTMLElement {
   async _saveSirenConfig() {
     if (this._sirenSaving) return;
     this._sirenSaving = true;
+    try {
+      await this._doSaveSirenConfig();
+    } finally {
+      this._sirenSaving = false;
+    }
+  }
+
+  async _doSaveSirenConfig() {
     const invalid = this._tempConfig.sirens.filter(s => !s.entity_id);
     if (invalid.length > 0) {
       this._toast('Vælg en sirene-entitet for alle sirener før du gemmer.', 'warning'); return;
@@ -4543,6 +4567,14 @@ class SecureMePanelCore extends HTMLElement {
   async _saveLightsConfig() {
     if (this._lightsSaving) return;
     this._lightsSaving = true;
+    try {
+      await this._doSaveLightsConfig();
+    } finally {
+      this._lightsSaving = false;
+    }
+  }
+
+  async _doSaveLightsConfig() {
     if (this._tempConfig.entities.length === 0) { this._toast('Tilføj mindst ét lys-entitet.', 'warning'); return; }
     const config = { enabled: true, entities: this._tempConfig.entities, steady_entities: this._tempConfig.steady_entities || [], arm_action: this._tempConfig.arm_action, disarm_action: this._tempConfig.disarm_action, trigger_flash: this._tempConfig.trigger_flash, flash_pattern: this._tempConfig.flash_pattern, flash_duration: this._tempConfig.flash_duration };
     const result = await this._callWS('save_module', { module_id: 'lights', config });
