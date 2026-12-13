@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import asyncio
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 
 class MockState:
@@ -209,3 +210,31 @@ def mock_store():
     store.async_load = AsyncMock()
     store.async_migrate_global_code = AsyncMock(return_value=False)
     return store
+
+
+async def wait_until(predicate, timeout: float = 5.0, interval: float = 0.01) -> None:
+    """Poll predicate until it is true (T-16: replaces fixed asyncio.sleep waits).
+
+    Raises AssertionError if the condition is not met within timeout seconds.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not predicate():
+        if loop.time() > deadline:
+            raise AssertionError(f"condition not reached within {timeout}s")
+        await asyncio.sleep(interval)
+
+
+async def assert_stays(predicate, window: float, interval: float = 0.01) -> None:
+    """Fail if predicate() becomes true at any point within `window` seconds.
+
+    Used for negative checks ("this must NOT happen yet"). The window is
+    passed explicitly by the caller, and a violation is reported as soon as
+    it occurs instead of only after the full window has passed.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + window
+    while loop.time() < deadline:
+        if predicate():
+            raise AssertionError(f"condition became true within {window}s")
+        await asyncio.sleep(interval)

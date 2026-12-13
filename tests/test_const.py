@@ -26,8 +26,6 @@ from custom_components.secure_me.const import (
     MODULE_TTS,
     ZONE_TYPE_ENTRY,
     ZONE_TYPE_INSTANT,
-    ZONE_TYPE_INTERIOR,
-    ZONE_TYPE_PERIMETER,
 )
 
 
@@ -91,10 +89,9 @@ class TestConstants:
         assert len(set(modules)) == 6
 
     def test_all_zone_types_defined(self):
-        zone_types = [ZONE_TYPE_ENTRY, ZONE_TYPE_INSTANT,
-                      ZONE_TYPE_INTERIOR, ZONE_TYPE_PERIMETER]
-        assert len(zone_types) == 4
-        assert len(set(zone_types)) == 4
+        zone_types = [ZONE_TYPE_ENTRY, ZONE_TYPE_INSTANT]
+        assert len(zone_types) == 2
+        assert len(set(zone_types)) == 2
 
     def test_event_names_use_domain_prefix(self):
         from custom_components.secure_me.const import (
@@ -108,13 +105,9 @@ class TestConstants:
 
     def test_fake_presence_constants_defined(self):
         from custom_components.secure_me.const import (
-            CONF_FAKE_PRESENCE,
-            CONF_HOME_ALONE_CAMERAS,
             NOTIFY_ID_FAKE_PRESENCE,
             EVENT_FAKE_PRESENCE_CHANGED,
         )
-        assert CONF_FAKE_PRESENCE == "fake_presence"
-        assert CONF_HOME_ALONE_CAMERAS == "home_alone_cameras"
         assert NOTIFY_ID_FAKE_PRESENCE == "secure_me_fake_presence"
         assert EVENT_FAKE_PRESENCE_CHANGED.startswith(DOMAIN)
 

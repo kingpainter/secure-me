@@ -1,6 +1,6 @@
 """WebSocket API — Module, Notification, Test and Presence commands for Secure Me."""
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 from __future__ import annotations
 
 import asyncio
@@ -1413,29 +1413,6 @@ async def ws_get_fake_presence(
             "home_alone_cameras": cameras,
         },
     )
-
-
-@websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/set_fake_presence",
-        vol.Required("active"): vol.Boolean(),
-    }
-)
-@require_admin
-@async_response
-async def ws_set_fake_presence(
-    hass: HomeAssistant,
-    connection: ActiveConnection,
-    msg: dict[str, Any],
-) -> None:
-    """Set fake presence state."""
-    coordinator = _get_coordinator(hass)
-    if not coordinator:
-        connection.send_error(msg["id"], "not_found", "Coordinator not found")
-        return
-
-    await coordinator.async_set_fake_presence(msg["active"])
-    connection.send_result(msg["id"], {"active": msg["active"]})
 
 
 #

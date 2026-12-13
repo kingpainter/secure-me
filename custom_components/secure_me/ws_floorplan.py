@@ -1,6 +1,6 @@
 """WebSocket API — Floorplan commands for Secure Me."""
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 from __future__ import annotations
 
 import base64
@@ -405,6 +405,35 @@ async def ws_save_floorplan_image(
     )
 
 
+def _validate_floorplan_rooms(
+    rooms: dict[str, Any], openings: list[Any] | None
+) -> str | None:
+    """Return an error message for malformed rooms or openings, else None (T-11).
+
+    Checks the documented v1.6 shape: a room needs a non-empty name, and
+    color/points/sensors must have the right type when present. Unknown keys
+    are left alone, so the store keeps data it does not validate itself.
+    """
+    for room_id, room in rooms.items():
+        if not isinstance(room, dict):
+            return f"room {room_id} must be an object"
+        name = room.get("name")
+        if not isinstance(name, str) or not name.strip():
+            return f"room {room_id} needs a non-empty name"
+        if "color" in room and not isinstance(room["color"], str):
+            return f"room {room_id}: color must be a string"
+        if "points" in room and not isinstance(room["points"], list):
+            return f"room {room_id}: points must be a list"
+        if "sensors" in room and not isinstance(room["sensors"], list):
+            return f"room {room_id}: sensors must be a list"
+    for index, opening in enumerate(openings or []):
+        if not isinstance(opening, dict):
+            return f"opening {index} must be an object"
+        if "points" in opening and not isinstance(opening["points"], list):
+            return f"opening {index}: points must be a list"
+    return None
+
+
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/save_floorplan_markers",
@@ -442,6 +471,10 @@ async def ws_save_floorplan_markers(
             connection.send_error(
                 msg["id"], "invalid_format", "openings must be a list"
             )
+            return
+        error = _validate_floorplan_rooms(rooms, openings)
+        if error:
+            connection.send_error(msg["id"], "invalid_format", error)
             return
         await store.async_save_floorplan_rooms(rooms, openings)
         _LOGGER.debug(

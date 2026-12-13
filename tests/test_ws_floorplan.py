@@ -715,9 +715,8 @@ class TestWsSaveFloorplanMarkersRoomsValidation:
     """Test v1.6.0 room/opening format validation and malformed input rejection."""
 
     @pytest.mark.asyncio
-    async def test_rooms_with_missing_fields_still_save(self, hass, monkeypatch):
-        """Partial room data (missing 'color' or 'points') is still accepted.
-        The store is responsible for validation; the handler just passes it through."""
+    async def test_room_with_only_name_still_saves(self, hass, monkeypatch):
+        """A room with just a name is valid: color, points and sensors are optional (T-11)."""
         store = FakeFloorplanStore()
         monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
         connection = FakeConnection(is_admin=True)
@@ -761,6 +760,90 @@ class TestWsSaveFloorplanMarkersRoomsValidation:
 
         store.async_save_floorplan_rooms.assert_awaited_once_with({}, None)
         connection.send_result.assert_called_once()
+
+
+class TestWsSaveFloorplanRejectsMalformedRooms:
+    """T-11: the handler validates rooms and openings before the store sees them."""
+
+    async def _send(self, hass, monkeypatch, payload):
+        store = FakeFloorplanStore()
+        monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
+        connection = FakeConnection(is_admin=True)
+        await _call_ws_handler(
+            ws_save_floorplan_markers, hass, connection, {"id": 1, **payload}
+        )
+        return store, connection
+
+    @pytest.mark.asyncio
+    async def test_room_without_name_rejected(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass, monkeypatch, {"rooms": {"room1": {"color": "#fff"}}}
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+        assert connection.send_error.call_args.args[1] == "invalid_format"
+
+    @pytest.mark.asyncio
+    async def test_room_with_blank_name_rejected(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass, monkeypatch, {"rooms": {"room1": {"name": "   "}}}
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_room_that_is_not_an_object_rejected(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass, monkeypatch, {"rooms": {"room1": "Living Room"}}
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_room_color_must_be_string(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass, monkeypatch, {"rooms": {"room1": {"name": "A", "color": 5}}}
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_room_points_must_be_list(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass, monkeypatch, {"rooms": {"room1": {"name": "A", "points": "1,2"}}}
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_room_sensors_must_be_list(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass,
+            monkeypatch,
+            {"rooms": {"room1": {"name": "A", "sensors": "binary_sensor.x"}}},
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_opening_that_is_not_an_object_rejected(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass,
+            monkeypatch,
+            {"rooms": {}, "openings": ["front door"]},
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_opening_points_must_be_list(self, hass, monkeypatch):
+        store, connection = await self._send(
+            hass,
+            monkeypatch,
+            {"rooms": {}, "openings": [{"type": "door", "points": 3}]},
+        )
+        store.async_save_floorplan_rooms.assert_not_awaited()
+        connection.send_error.assert_called_once()
 
 
 # =========================================================================

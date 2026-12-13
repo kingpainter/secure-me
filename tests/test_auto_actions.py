@@ -51,6 +51,8 @@ from custom_components.secure_me.const import (
     EVENT_ALARM_DISARMED,
 )
 
+from .conftest import assert_stays, wait_until
+
 
 class FakeAutoActionsStore:
     """Minimal store stand-in exposing only what AutoActionsManager reads."""
@@ -169,7 +171,7 @@ class TestScopedTracking:
         await asyncio.sleep(0.05)  # let the initial-presence check task run
 
         hass.states.async_set("person.guest", "not_home")
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
 
         assert manager._home_empty is False
         assert coordinator.arm_away_calls == 0
@@ -217,11 +219,9 @@ class TestRecheckGranularControls:
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.1)
-        assert coordinator.arm_away_calls == 0  # still waiting out recheck_delay
+        await assert_stays(lambda: coordinator.arm_away_calls != 0, 0.1)
 
-        await asyncio.sleep(1.1)
-        assert coordinator.arm_away_calls == 1
+        await wait_until(lambda: coordinator.arm_away_calls == 1, timeout=3.0)
 
         await manager.async_stop()
 
@@ -246,9 +246,7 @@ class TestRecheckGranularControls:
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.1)
-
-        assert coordinator.arm_away_calls == 0  # 300s minimum not met
+        await assert_stays(lambda: coordinator.arm_away_calls != 0, 0.1)
         assert manager._home_empty is False
 
         await manager.async_stop()
@@ -276,7 +274,7 @@ class TestRecheckGranularControls:
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: coordinator.arm_away_calls == 1)
 
         assert coordinator.arm_away_calls == 1
 
@@ -306,9 +304,7 @@ class TestRecheckGranularControls:
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.1)
-
-        assert coordinator.arm_away_calls == 0
+        await assert_stays(lambda: coordinator.arm_away_calls != 0, 0.1)
         assert "lock" in manager._done_actions
         assert "alarm" not in manager._done_actions
         assert "alarm_skipped" not in manager._done_actions
@@ -335,9 +331,7 @@ class TestRecheckGranularControls:
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.1)
-
-        assert coordinator.arm_away_calls == 0
+        await assert_stays(lambda: coordinator.arm_away_calls != 0, 0.1)
         assert manager._home_empty is False  # _on_home_empty() never even called
 
         await manager.async_stop()
@@ -369,8 +363,7 @@ class TestRecheckGranularControls:
         hass.states.async_set("person.flemming", "home")
         await asyncio.sleep(0.1)  # arrival confirmation (delay=0) resolves almost immediately
 
-        await asyncio.sleep(1.1)  # wait past what would have been the recheck delay
-        assert coordinator.arm_away_calls == 0
+        await assert_stays(lambda: coordinator.arm_away_calls != 0, 1.1)
         assert manager._all_away_since is None
 
         await manager.async_stop()
@@ -397,7 +390,10 @@ class TestInitialPresenceCheck:
         manager._send_summary_notification = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.1)  # let _check_initial_presence() + 0-delay action run
+        # wait for _check_initial_presence() and the 0-delay action (T-16)
+        await wait_until(
+            lambda: manager._home_empty is True and coordinator.arm_away_calls == 1
+        )
 
         assert manager._home_empty is True
         assert coordinator.arm_away_calls == 1
@@ -416,7 +412,7 @@ class TestInitialPresenceCheck:
         manager = AutoActionsManager(hass, coordinator, store)
 
         await manager.async_start()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
 
         assert manager._home_empty is False
         assert coordinator.arm_away_calls == 0
@@ -431,7 +427,7 @@ class TestInitialPresenceCheck:
         manager = AutoActionsManager(hass, coordinator, store)
 
         await manager.async_start()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
 
         assert manager._home_empty is False
         assert coordinator.arm_away_calls == 0
@@ -471,10 +467,8 @@ class TestFakePresenceExecutionTimeRecheck:
         # Fake Presence turns on mid-countdown, now blocking alarm
         fp["active"] = True
 
-        await asyncio.sleep(1.1)  # let the 1s delay elapse
-
-        assert coordinator.arm_away_calls == 0  # blocked at execution time, not just scheduling time
-        assert "alarm_skipped" in manager._done_actions
+        await wait_until(lambda: "alarm_skipped" in manager._done_actions, timeout=3.0)
+        assert coordinator.arm_away_calls == 0  # blocked at execution time
 
         await manager.async_stop()
 
@@ -496,7 +490,7 @@ class TestFakePresenceExecutionTimeRecheck:
         manager._send_summary_notification = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: coordinator.arm_away_calls == 1)
 
         assert coordinator.arm_away_calls == 1
         assert "alarm" in manager._done_actions
@@ -638,7 +632,7 @@ class TestSkipAllWhenAlreadyArmed:
         manager = AutoActionsManager(hass, coordinator, store)
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: manager._home_empty is True)
 
         assert manager._home_empty is True
         assert coordinator.arm_away_calls == 1
@@ -667,12 +661,12 @@ class TestRecheckOnDisarm:
         manager = AutoActionsManager(hass, coordinator, store)
 
         await manager.async_start()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
         assert manager._home_empty is False  # already armed -- skipped
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
 
         assert manager._home_empty is False  # recheck disabled -- still nothing
         assert coordinator.arm_away_calls == 0
@@ -692,13 +686,13 @@ class TestRecheckOnDisarm:
         manager._send_summary_notification = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
         assert manager._home_empty is False  # already armed at startup -- skipped
 
         # Remote disarm (e.g. via the app) -- nobody's tracker changes
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: manager._home_empty is True)
 
         assert manager._home_empty is True
         assert coordinator.arm_away_calls == 1
@@ -721,7 +715,7 @@ class TestRecheckOnDisarm:
 
         coordinator.alarm_state = STATE_ALARM_DISARMED
         hass.bus.async_fire(EVENT_ALARM_DISARMED, {})
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is False)
 
         assert manager._home_empty is False
         assert coordinator.arm_away_calls == 0

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import logging
 import time
@@ -762,40 +762,11 @@ class SecureMeCoordinator(DataUpdateCoordinator):
                 {"lockout_seconds": self.code_limiter.lockout_seconds},
             )
 
-    def identify_user(self, code: str | None) -> str:
-        """Return the user's name from code, or 'user' as fallback."""
-        if code and hasattr(self, "store") and self.store:
-            result = self.store.authenticate_user(code)
-            if result:
-                return result.get("name") or "user"
-        return "user"
-
-    def identify_user_id(self, code: str | None) -> str | None:
-        """Return the user_id from code, or None.
-
-        Delegates to store.authenticate_user_with_id(), which runs bcrypt
-        checks for all users in a ThreadPoolExecutor in parallel. Previously
-        this method ran its own sequential loop calling
-        SecureMeStore._check_code() directly per user -- with N configured
-        users that meant up to N sequential bcrypt.checkpw() calls (each
-        deliberately ~50-150ms) on the caller's own thread, which in practice
-        is always the HA event loop thread since this is invoked from every
-        async_arm_*() method right after a successful arm. Using the shared
-        parallel-check method bounds that to roughly one bcrypt round-trip
-        regardless of how many users are configured.
-        """
-        if code and hasattr(self, "store") and self.store:
-            result = self.store.authenticate_user_with_id(code)
-            if result:
-                user_id: str = result[0]
-                return user_id
-        return None
-
     async def identify(self, code: str | None) -> tuple[str, str | None]:
         """Return (name, user_id) for a code in one bcrypt pass (B-8).
 
-        Replaces the separate identify_user() + identify_user_id() calls, which
-        ran the same bcrypt check twice per arm or disarm.
+        Replaces the earlier pair of sequential lookups, which ran the same
+        bcrypt check twice per arm or disarm.
         """
         if code and getattr(self, "store", None):
             result = await self.store.async_authenticate_user_with_id(code)

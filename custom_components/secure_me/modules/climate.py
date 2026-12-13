@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import logging
 from typing import Any
 
@@ -34,7 +34,9 @@ class ClimateModule(AlarmModule):
 
     async def async_arm(self, mode: str) -> bool:
         """Set climate to away mode when arming."""
-        if not self.enabled or not self.away_mode:
+        if not self.enabled:
+            return False
+        if not self.away_mode:
             return True
 
         for climate in self.climates:
@@ -67,7 +69,7 @@ class ClimateModule(AlarmModule):
     async def async_disarm(self) -> bool:
         """Restore climate settings when disarming."""
         if not self.enabled:
-            return True
+            return False
 
         if self.restore_on_disarm:
             for climate in self.climates:

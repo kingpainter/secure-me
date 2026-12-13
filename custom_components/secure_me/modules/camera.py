@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import logging
 from typing import Any
@@ -47,7 +47,7 @@ class CameraModule(AlarmModule):
 
     async def async_arm(self, mode: str) -> bool:
         if not self.enabled:
-            return True
+            return False
 
         # A pending POE power-off from a disarm must not cut power after re-arm.
         self._cancel_post_disarm_task()
@@ -144,7 +144,7 @@ class CameraModule(AlarmModule):
 
     async def async_disarm(self) -> bool:
         if not self.enabled:
-            return True
+            return False
 
         self._cancel_post_arm_task()
 

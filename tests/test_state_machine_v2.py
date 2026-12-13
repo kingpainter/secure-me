@@ -21,6 +21,8 @@ from custom_components.secure_me.const import (
 )
 from custom_components.secure_me.state_machine import AlarmStateMachine
 
+from .conftest import assert_stays
+
 
 def _machine(**kwargs):
     defaults = {"exit_delay": 30, "entry_delay": 30, "trigger_time": 300}
@@ -78,8 +80,9 @@ class TestAutoResetAfterTrigger:
             await sm.arm_away(skip_delay=True)
             await sm.trigger_alarm("test")
             await sm.disarm()
-            await asyncio.sleep(1.2)
-            assert sm.current_state == STATE_ALARM_DISARMED
+            # Auto-reset would fire after trigger_time=1s. A manual disarm must
+            # survive that window, so the state must stay DISARMED for 1.2s.
+            await assert_stays(lambda: sm.current_state != STATE_ALARM_DISARMED, 1.2)
         finally:
             sm.cleanup()
 

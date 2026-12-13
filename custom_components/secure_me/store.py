@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import base64
 import concurrent.futures
@@ -619,7 +619,7 @@ class SecureMeStore:
 
         Same bcrypt-in-ThreadPoolExecutor logic as authenticate_user() --
         introduced so callers that need the user_id (e.g.
-        coordinator.identify_user_id()) don't have to duplicate the
+        coordinator.identify()) don't have to duplicate the
         bcrypt-checking loop by hand outside the executor, which used to
         run bcrypt.checkpw() synchronously per-user on the caller's own
         thread (typically the event loop) instead of in parallel worker

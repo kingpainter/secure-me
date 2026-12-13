@@ -28,20 +28,20 @@ be invoked from multiple code paths.
 """
 # VERSION = "1.5.0"
 
-import asyncio
 
-import pytest
 from unittest.mock import AsyncMock
 
-from custom_components.secure_me.coordinator import SecureMeCoordinator
+import pytest
+
 from custom_components.secure_me.const import (
-    ZONE_TYPE_INSTANT,
-    ZONE_TYPE_ENTRY,
     STATE_ALARM_ARMED_AWAY,
     STATE_ALARM_TRIGGERED,
+    ZONE_TYPE_ENTRY,
+    ZONE_TYPE_INSTANT,
 )
+from custom_components.secure_me.coordinator import SecureMeCoordinator
 
-from .conftest import MockConfigEntry
+from .conftest import MockConfigEntry, wait_until
 
 
 @pytest.fixture
@@ -129,10 +129,14 @@ async def test_entry_delay_trigger_dispatches_siren_after_countdown(hass, coordi
     # and the siren must NOT have fired yet.
     coordinator.modules["siren"].async_trigger.assert_not_awaited()
 
-    await asyncio.sleep(1.3)
+    siren = coordinator.modules["siren"].async_trigger
+    await wait_until(
+        lambda: coordinator.alarm_state == STATE_ALARM_TRIGGERED
+        and siren.await_count == 1
+    )
 
     assert coordinator.alarm_state == STATE_ALARM_TRIGGERED
-    coordinator.modules["siren"].async_trigger.assert_awaited_once()
+    siren.assert_awaited_once()
     assert coordinator.triggered_by is not None
     assert "zone_entry" in coordinator.triggered_by
 

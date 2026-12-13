@@ -8,7 +8,7 @@
  */
 
 const DOMAIN = "secure_me";
-const VERSION = "2.5.0";
+const VERSION = "2.5.1";
 
 // === Styles ===
 const panelStyles = `
@@ -1252,8 +1252,6 @@ class SecureMePanelCore extends HTMLElement {
       </div>
     `;
 
-    const fakePresenceActive = this._data.fakePresence || false;
-
     const __html = `
       <div class="section-header">
         <div>
@@ -1261,38 +1259,6 @@ class SecureMePanelCore extends HTMLElement {
           <p class="section-subtitle">${enabled.length} af ${normalSensors.filter(s=>!s.auto_hidden).length} almindelige sensorer aktive</p>
         </div>
         <span class="badge accent">${enabled.length} aktive</span>
-      </div>
-
-      <div class="sm-card" style="padding:16px;margin-bottom:16px;border-color:${fakePresenceActive ? 'var(--sm-warning)' : 'var(--sm-border)'}">
-        <div style="display:flex;align-items:center;gap:14px">
-          <div style="width:38px;height:38px;border-radius:10px;background:${fakePresenceActive ? 'var(--sm-warning-dim)' : 'rgba(255,255,255,0.06)'};
-                      display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${fakePresenceActive ? 'var(--sm-warning)' : 'var(--sm-text-tertiary)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
-          </div>
-          <div style="flex:1">
-            <div style="font-size:14px;font-weight:600;color:${fakePresenceActive ? 'var(--sm-warning)' : 'var(--sm-text)'}">
-              Fake Presence
-            </div>
-            <div style="font-size:12px;color:var(--sm-text-secondary);margin-top:2px">
-              ${fakePresenceActive
-                ? 'Aktiv &mdash; automatisk tilkobling er blokeret'
-                : 'Blokerer automatisk tilkobling når du er i nærheden men væk fra hjemmet'}
-            </div>
-          </div>
-          <button class="sm-toggle ${fakePresenceActive ? 'on' : ''}" data-action="toggle-fake-presence">
-            <div class="dot"></div>
-          </button>
-        </div>
-        ${fakePresenceActive ? `
-          <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--sm-warning-dim);
-                      border:1px solid rgba(255,159,10,0.2);font-size:12px;color:var(--sm-warning)">
-            Fake Presence er slået TIL. Alarmen tilkobler ikke automatisk så længe dette er aktivt.
-            Husk at slå det fra igen når du forlader hjemmet.
-          </div>
-        ` : ''}
       </div>
 
       ${envSensors.length > 0 ? `
@@ -5803,32 +5769,6 @@ class SecureMePanelCore extends HTMLElement {
       });
     });
 
-
-    // Fake Presence toggle (legacy Sensors tab)
-    root.querySelectorAll("[data-action='toggle-fake-presence']").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const current = this._data.fakePresence || false;
-        const next = !current;
-        this._data.fakePresence = next;
-        // Toggle the actual clicked element directly so the CSS slide
-        // animation (.sm-toggle .dot { transition: left 0.2s }) plays.
-        // A full _render() replaces this button's innerHTML immediately,
-        // which would destroy/recreate it mid-transition with no "before"
-        // state to animate from, so we hold off the full render briefly.
-        btn.classList.toggle('on', next);
-        const [result] = await Promise.all([
-          this._callWS('set_fake_presence', { active: next }),
-          new Promise(r => setTimeout(r, 220)),  // let the 0.2s transition finish
-        ]);
-        if (result && result.active !== undefined) {
-          this._data.fakePresence = result.active;
-        } else {
-          this._toast('Kunne ikke opdatere Fake Presence', 'error');
-          this._data.fakePresence = current;  // revert
-        }
-        this._render();
-      });
-    });
 
     // Special Features: Auto Actions toggle buttons
     root.querySelectorAll("[data-aa-toggle]").forEach(btn => {

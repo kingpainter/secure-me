@@ -76,14 +76,18 @@ class TestModuleErrorRecovery:
 
     @pytest.mark.asyncio
     async def test_disabled_module_skips_execution(self, mock_hass):
-        """Disabled module returns True without executing."""
+        """Disabled module returns False without executing (T-15).
+
+        False tells the caller the module did not run, so "not run" cannot be
+        mistaken for "ok".
+        """
         config = {"enabled": False}
         module = CameraModule(mock_hass, config)
         mock_hass.services.async_call.return_value = None
 
         result = await module.async_arm("away")
 
-        assert result is True
+        assert result is False
         mock_hass.services.async_call.assert_not_called()
 
     @pytest.mark.asyncio

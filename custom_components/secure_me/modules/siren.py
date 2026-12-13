@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import logging
 from typing import Any
@@ -150,7 +150,7 @@ class SirenModule(AlarmModule):
     async def async_disarm(self) -> bool:
         """Stop all sirens when disarming."""
         if not self.enabled:
-            return True
+            return False
 
         self._cancel_duration_tasks()
 
@@ -187,7 +187,7 @@ class SirenModule(AlarmModule):
     async def async_trigger(self) -> bool:
         """Activate all configured sirens when alarm triggers."""
         if not self.enabled:
-            return True
+            return False
 
         self._cancel_duration_tasks()
 

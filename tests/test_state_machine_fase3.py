@@ -7,7 +7,6 @@ B-11 A countdown or skip that ends in triggered starts the auto-reset timer.
 
 from __future__ import annotations
 
-import asyncio
 from unittest.mock import MagicMock
 
 import pytest
@@ -20,6 +19,8 @@ from custom_components.secure_me.const import (
     STATE_ALARM_TRIGGERED,
 )
 from custom_components.secure_me.state_machine import AlarmStateMachine
+
+from .conftest import wait_until
 
 
 def _sm(exit_delay: int = 1, entry_delay: int = 1, trigger_time: int = 1) -> AlarmStateMachine:
@@ -41,8 +42,7 @@ async def test_arm_during_exit_delay_is_refused_and_countdown_continues() -> Non
         assert await sm.arm_home() is False
         assert sm.current_state == STATE_ALARM_ARMING
 
-        await asyncio.sleep(1.5)
-        assert sm.current_state == STATE_ALARM_ARMED_AWAY
+        await wait_until(lambda: sm.current_state == STATE_ALARM_ARMED_AWAY)
     finally:
         sm.cleanup()
 
@@ -58,8 +58,7 @@ async def test_arm_during_entry_delay_is_refused() -> None:
         assert await sm.arm_away(skip_delay=True) is False
         assert sm.current_state == STATE_ALARM_PENDING
 
-        await asyncio.sleep(1.5)
-        assert sm.current_state == STATE_ALARM_TRIGGERED
+        await wait_until(lambda: sm.current_state == STATE_ALARM_TRIGGERED)
     finally:
         sm.cleanup()
 
@@ -84,11 +83,8 @@ async def test_entry_countdown_into_triggered_auto_resets() -> None:
         assert await sm.arm_away(skip_delay=True) is True
         assert await sm.trigger_entry_delay("entry") is True
 
-        await asyncio.sleep(1.3)
-        assert sm.current_state == STATE_ALARM_TRIGGERED
-
-        await asyncio.sleep(1.5)
-        assert sm.current_state == STATE_ALARM_DISARMED
+        await wait_until(lambda: sm.current_state == STATE_ALARM_TRIGGERED)
+        await wait_until(lambda: sm.current_state == STATE_ALARM_DISARMED)
     finally:
         sm.cleanup()
 
@@ -101,12 +97,11 @@ async def test_skip_into_triggered_auto_resets() -> None:
         assert await sm.arm_away(skip_delay=True) is True
         assert await sm.trigger_entry_delay("entry") is True
         # let the countdown task start, so its target state is set before the skip
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: sm._target_state is not None)
         assert await sm.skip_current_countdown() is True
         assert sm.current_state == STATE_ALARM_TRIGGERED
 
-        await asyncio.sleep(1.5)
-        assert sm.current_state == STATE_ALARM_DISARMED
+        await wait_until(lambda: sm.current_state == STATE_ALARM_DISARMED)
     finally:
         sm.cleanup()
 

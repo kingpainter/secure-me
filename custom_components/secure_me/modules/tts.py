@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import logging
 from typing import Any
@@ -164,7 +164,7 @@ class TTSModule(AlarmModule):
 
     async def async_arm(self, mode: str) -> bool:
         if not self.enabled:
-            return True
+            return False
         trigger = (
             f"armed_{mode}"
             if mode in ("away", "home", "night", "vacation", "home_alone")
@@ -175,13 +175,13 @@ class TTSModule(AlarmModule):
 
     async def async_disarm(self) -> bool:
         if not self.enabled:
-            return True
+            return False
         await self._fire_custom_messages("disarmed")
         return True
 
     async def async_trigger(self) -> bool:
         if not self.enabled:
-            return True
+            return False
         await self._fire_custom_messages("triggered")
         return True
 

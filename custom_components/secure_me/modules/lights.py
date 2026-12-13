@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import logging
 from typing import Any
@@ -44,7 +44,7 @@ class LightsModule(AlarmModule):
     async def async_arm(self, mode: str) -> bool:
         """Backup light states and optionally turn off when arming."""
         if not self.enabled:
-            return True
+            return False
 
         all_lights = self.lights + self.steady_lights
         for light in all_lights:
@@ -67,7 +67,7 @@ class LightsModule(AlarmModule):
     async def async_disarm(self) -> bool:
         """Stop emergency flashing and restore light states."""
         if not self.enabled:
-            return True
+            return False
 
         if self._flash_task:
             self._flash_task.cancel()
@@ -94,7 +94,7 @@ class LightsModule(AlarmModule):
     async def async_trigger(self) -> bool:
         """Turn on lights at max brightness and start emergency flashing."""
         if not self.enabled:
-            return True
+            return False
 
         # Steady white lights: turn on immediately at full white brightness
         if self.steady_lights:

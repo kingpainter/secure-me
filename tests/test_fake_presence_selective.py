@@ -23,7 +23,6 @@ against the real `hass` fixture -- no mirror re-implementations.
 """
 # VERSION = "1.0.0"
 
-import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
@@ -31,6 +30,7 @@ import pytest
 from custom_components.secure_me.auto_actions import AutoActionsManager
 from custom_components.secure_me.const import STATE_ALARM_DISARMED
 
+from .conftest import wait_until
 from .test_auto_actions import FakeAutoActionsStore, FakeAutoActionsCoordinator, _aa_config
 
 
@@ -70,7 +70,7 @@ class TestSelectiveBlockingAtSchedulingTime:
     async def test_block_alarm_only_blocks_alarm(self, hass):
         manager, coordinator = _make_manager(hass, _fp(True, block_alarm=True))
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm_skipped" in manager._done_actions)
 
         assert "alarm_skipped" in manager._done_actions
         assert coordinator.arm_away_calls == 0
@@ -83,7 +83,7 @@ class TestSelectiveBlockingAtSchedulingTime:
     async def test_block_locks_only_blocks_lock(self, hass):
         manager, coordinator = _make_manager(hass, _fp(True, block_locks=True))
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "lock_skipped" in manager._done_actions)
 
         assert "lock_skipped" in manager._done_actions
         assert "alarm" in manager._done_actions
@@ -96,7 +96,7 @@ class TestSelectiveBlockingAtSchedulingTime:
     async def test_block_cameras_only_blocks_camera(self, hass):
         manager, coordinator = _make_manager(hass, _fp(True, block_cameras=True))
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "camera_skipped" in manager._done_actions)
 
         assert "camera_skipped" in manager._done_actions
         assert "alarm" in manager._done_actions
@@ -113,7 +113,7 @@ class TestSelectiveBlockingAtSchedulingTime:
             hass, _fp(True, block_alarm=True, block_cameras=True)
         )
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm_skipped" in manager._done_actions)
 
         assert "alarm_skipped" in manager._done_actions
         assert "camera_skipped" in manager._done_actions
@@ -128,7 +128,7 @@ class TestSelectiveBlockingAtSchedulingTime:
             hass, _fp(True, block_alarm=True, block_locks=True, block_cameras=True)
         )
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm_skipped" in manager._done_actions)
 
         assert "alarm_skipped" in manager._done_actions
         assert "lock_skipped" in manager._done_actions
@@ -146,7 +146,7 @@ class TestSelectiveBlockingAtSchedulingTime:
             hass, _fp(False, block_alarm=True, block_locks=True, block_cameras=True)
         )
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm" in manager._done_actions)
 
         assert "alarm" in manager._done_actions
         assert "lock" in manager._done_actions
@@ -168,12 +168,10 @@ class TestSelectiveBlockingSummaryNotification:
         summary notification must fire exactly once -- not before all three
         are accounted for, and not more than once.
 
-        Uses the same asyncio.sleep(0.1)-based settling pattern as the
-        sibling tests in TestSelectiveBlockingAtSchedulingTime above (which
-        reliably observe final _done_actions state with that pattern) rather
-        than hass.async_block_till_done(), to avoid depending on exact
-        inter-task scheduling order between the notification call and the
-        test's own assertions.
+        Waits on the observable end state with wait_until (T-16), not on a
+        fixed sleep, and not on hass.async_block_till_done(), so the test
+        does not depend on the exact scheduling order between the notification
+        call and the test's own assertions.
         """
         hass.states.async_set("person.flemming", "not_home")
         fp = _fp(True, block_alarm=True)
@@ -191,7 +189,11 @@ class TestSelectiveBlockingSummaryNotification:
         manager._send_summary_notification = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        # Wait for all three actions and the single summary (T-16).
+        await wait_until(
+            lambda: {"alarm_skipped", "lock", "camera"} <= manager._done_actions
+            and manager._send_summary_notification.await_count == 1
+        )
 
         # All three actions reached a settled state.
         assert "alarm_skipped" in manager._done_actions

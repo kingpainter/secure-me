@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 import asyncio
 import logging
 from typing import Any
@@ -42,7 +42,9 @@ class LockModule(AlarmModule):
 
     async def async_arm(self, mode: str) -> bool:
         """Lock doors when arming."""
-        if not self.enabled or not self.lock_on_arm:
+        if not self.enabled:
+            return False
+        if not self.lock_on_arm:
             return True
 
         success = True
@@ -65,7 +67,9 @@ class LockModule(AlarmModule):
 
     async def async_disarm(self) -> bool:
         """Unlock doors when disarming."""
-        if not self.enabled or not self.unlock_on_disarm:
+        if not self.enabled:
+            return False
+        if not self.unlock_on_disarm:
             return True
 
         success = True

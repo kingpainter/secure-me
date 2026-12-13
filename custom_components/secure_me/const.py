@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 from homeassistant.const import Platform
 
 # Integration domain
 DOMAIN = "secure_me"
 
 # Version and device info
-VERSION = "2.5.0"
-MANUFACTURER = "KingPainter"
-MODEL = "Secure Me Alarm System"
+VERSION = "2.5.1"
 
 # -- Error handling ----------------------------------------------------------
 DEFAULT_RETRY_MAX = 3
@@ -25,17 +23,9 @@ NOTIFY_ID_FAKE_PRESENCE = "secure_me_fake_presence"
 NOTIFY_ID_AUTO_ACTIONS = "secure_me_auto_actions"
 
 # -- Fake Presence (v1 legacy + v2 config keys) ------------------------------
-CONF_FAKE_PRESENCE = "fake_presence"
-CONF_HOME_ALONE_CAMERAS = "home_alone_cameras"
 
 FAKE_PRESENCE_ON_EN = "Secure Me: Fake Presence activated. Automatic arming is blocked."
 FAKE_PRESENCE_OFF_EN = "Secure Me: Fake Presence deactivated. Automatic arming resumed."
-FAKE_PRESENCE_ON_DA = (
-    "Secure Me: Fake Presence aktiveret. Automatisk aktivering er blokeret."
-)
-FAKE_PRESENCE_OFF_DA = (
-    "Secure Me: Fake Presence deaktiveret. Automatisk aktivering genoptaget."
-)
 
 EVENT_FAKE_PRESENCE_CHANGED = f"{DOMAIN}_fake_presence_changed"
 EVENT_PRESENCE_CHANGED = f"{DOMAIN}_presence_changed"
@@ -47,12 +37,6 @@ FP_BLOCK_LOCKS = "block_locks"
 FP_BLOCK_CAMERAS = "block_cameras"
 
 # -- Error messages - English ------------------------------------------------
-ERROR_MODULE_FAILED_EN = (
-    "Secure Me: Module '{module}' failed during '{action}'. Check logs."
-)
-ERROR_ENTITY_UNAVAILABLE_EN = (
-    "Secure Me: Entity '{entity}' is unavailable. Check device connection."
-)
 ERROR_RETRY_EXHAUSTED_EN = (
     "Secure Me: Module '{module}' failed after {retries} retries for '{action}'."
 )
@@ -61,18 +45,6 @@ ERROR_RECOVERY_OK_EN = (
 )
 
 # -- Error messages - Danish -------------------------------------------------
-ERROR_MODULE_FAILED_DA = (
-    "Secure Me: Modul '{module}' fejlede under '{action}'. Tjek loggen."
-)
-ERROR_ENTITY_UNAVAILABLE_DA = (
-    "Secure Me: Enhed '{entity}' er ikke tilgaengelig. Tjek enhedens forbindelse."
-)
-ERROR_RETRY_EXHAUSTED_DA = (
-    "Secure Me: Modul '{module}' fejlede efter {retries} forsoeg paa '{action}'."
-)
-ERROR_RECOVERY_OK_DA = (
-    "Secure Me: Modul '{module}' gendannet korrekt efter nyt forsoeg."
-)
 
 # Platforms
 # v1.5.4: Platform.SWITCH / Platform.SELECT removed. switch.py/select.py were
@@ -87,15 +59,9 @@ PLATFORMS = [
 ]
 
 # Panel / sidebar configuration
-CONF_SIDEBAR_TITLE = "sidebar_title"
-CONF_SIDEBAR_ICON = "sidebar_icon"
-CONF_PANEL_ENABLED = "panel_enabled"
-CONF_REQUIRE_ADMIN = "require_admin"
 
 DEFAULT_SIDEBAR_TITLE = "Secure Me"
 DEFAULT_SIDEBAR_ICON = "mdi:shield-lock"
-DEFAULT_PANEL_ENABLED = True
-DEFAULT_REQUIRE_ADMIN = False
 
 # Configuration
 CONF_CODE = "code"
@@ -124,8 +90,6 @@ STATE_ALARM_TRIGGERED = "triggered"
 EVENT_ALARM_ARMED = f"{DOMAIN}_armed"
 EVENT_ALARM_DISARMED = f"{DOMAIN}_disarmed"
 EVENT_ALARM_TRIGGERED = f"{DOMAIN}_triggered"
-EVENT_ALARM_TEST_STARTED = f"{DOMAIN}_test_started"
-EVENT_ALARM_TEST_COMPLETED = f"{DOMAIN}_test_completed"
 EVENT_MODULE_ENABLED = f"{DOMAIN}_module_enabled"
 EVENT_MODULE_DISABLED = f"{DOMAIN}_module_disabled"
 EVENT_MODULE_ERROR = f"{DOMAIN}_module_error"
@@ -154,16 +118,6 @@ EVENT_ACTION_ARM_NIGHT = "SECURE_ME_ARM_NIGHT"
 EVENT_ACTION_ARM_VACATION = "SECURE_ME_ARM_VACATION"
 EVENT_ACTION_ARM_HOME_ALONE = "SECURE_ME_ARM_HOME_ALONE"
 
-PUSH_EVENT_ACTIONS = [
-    EVENT_ACTION_FORCE_ARM,
-    EVENT_ACTION_RETRY_ARM,
-    EVENT_ACTION_DISARM,
-    EVENT_ACTION_ARM_AWAY,
-    EVENT_ACTION_ARM_HOME,
-    EVENT_ACTION_ARM_NIGHT,
-    EVENT_ACTION_ARM_VACATION,
-    EVENT_ACTION_ARM_HOME_ALONE,
-]
 
 # Services
 SERVICE_ARM_AWAY = "arm_away"
@@ -177,42 +131,25 @@ SERVICE_RUN_TEST = "run_test"
 
 # Attributes
 ATTR_CODE = "code"
-ATTR_MODE = "mode"
 ATTR_TEST_TYPE = "test_type"
-ATTR_ZONES = "zones"
-ATTR_MODULES = "modules"
-ATTR_HEALTH_SCORE = "health_score"
-ATTR_BATTERY_LEVEL = "battery_level"
 ATTR_CHANGED_BY = "changed_by"
 ATTR_CODE_ARM_REQUIRED = "code_arm_required"
-ATTR_MODULE_ENABLED = "module_enabled"
-ATTR_MODULE_STATE = "module_state"
-ATTR_MODULE_STATUS = "module_status"
-ATTR_MODULE_CONFIG = "module_config"
 
 ATTR_BYPASSED_SENSORS = "bypassed_sensors"
 ATTR_LAST_TRIGGERED = "last_triggered"
 
 # Update intervals
-SCAN_INTERVAL = 30
 STATE_MACHINE_UPDATE_INTERVAL = 1
 
 # Coordinator
 COORDINATOR = "coordinator"
-UNDO_UPDATE_LISTENER = "undo_update_listener"
 MODULES = "modules"
 
 # Zone types
 ZONE_TYPE_ENTRY = "entry"
 ZONE_TYPE_INSTANT = "instant"
-ZONE_TYPE_INTERIOR = "interior"
-ZONE_TYPE_PERIMETER = "perimeter"
 
 # Zone attributes
-ATTR_ZONE_TYPE = "zone_type"
-ATTR_ZONE_ENABLED = "zone_enabled"
-ATTR_ZONE_SENSORS = "zone_sensors"
-ATTR_ZONE_OPEN_SENSORS = "zone_open_sensors"
 
 # Module types
 MODULE_CAMERA = "camera"
@@ -223,45 +160,20 @@ MODULE_SIREN = "siren"
 MODULE_TTS = "tts"
 
 # Module status
-STATUS_DISABLED = "disabled"
-STATUS_IDLE = "idle"
-STATUS_ACTIVE = "active"
-STATUS_ERROR = "error"
 
 # Camera module
-CAMERA_MODE_OFF = "off"
-CAMERA_MODE_LIVE = "live"
-CAMERA_MODE_RECORD_24 = "record_24"
-CAMERA_MODE_RECORD_MOTION = "record_motion"
 
 # Light modes
-LIGHT_MODE_NORMAL = "normal"
-LIGHT_MODE_ALARM = "alarm"
-LIGHT_MODE_BLINKING = "blinking"
 
 # TTS languages
-TTS_LANG_DA = "da"
-TTS_LANG_EN = "en"
 
 # Storage versioning
 STORAGE_VERSION_MAJOR = 2
 STORAGE_VERSION_MINOR = 2
 
 # Sensor group constants
-ATTR_SENSOR_GROUP_ID = "group_id"
-ATTR_SENSOR_GROUP_NAME = "name"
-ATTR_SENSOR_GROUP_ENTITIES = "entities"
-ATTR_SENSOR_GROUP_TIMEOUT = "timeout"
-ATTR_SENSOR_GROUP_EVENT_COUNT = "event_count"
 
 # Per-sensor config fields
-ATTR_SENSOR_ENTRY_DELAY = "entry_delay"
-ATTR_SENSOR_AUTO_BYPASS = "auto_bypass"
-ATTR_SENSOR_AUTO_BYPASS_MODES = "auto_bypass_modes"
-ATTR_SENSOR_ARM_ON_CLOSE = "arm_on_close"
-ATTR_SENSOR_ALLOW_OPEN = (
-    "allow_open"  # permanent bypass — sensor ignoreres ved al arming
-)
 
 # Home Alone mode constants
 CONF_HOME_ALONE_CAMERA = "home_alone_camera"
@@ -275,12 +187,20 @@ HOME_ALONE_DEFAULT_ACTION_2 = "Please close the door."
 EVENT_HOME_ALONE_ACTION_1 = "SECURE_ME_HOME_ALONE_ACTION_1"
 EVENT_HOME_ALONE_ACTION_2 = "SECURE_ME_HOME_ALONE_ACTION_2"
 
-# Home Alone quick-response actions also travel over the same push-action
-# channel as arm/disarm -- appended here (rather than in the PUSH_EVENT_ACTIONS
-# list above) because these two constants aren't defined until this point in
-# the file.
-PUSH_EVENT_ACTIONS.append(EVENT_HOME_ALONE_ACTION_1)
-PUSH_EVENT_ACTIONS.append(EVENT_HOME_ALONE_ACTION_2)
+# Push-action channel: arm/disarm plus the two Home Alone quick responses.
+PUSH_EVENT_ACTIONS = [
+    EVENT_ACTION_FORCE_ARM,
+    EVENT_ACTION_RETRY_ARM,
+    EVENT_ACTION_DISARM,
+    EVENT_ACTION_ARM_AWAY,
+    EVENT_ACTION_ARM_HOME,
+    EVENT_ACTION_ARM_NIGHT,
+    EVENT_ACTION_ARM_VACATION,
+    EVENT_ACTION_ARM_HOME_ALONE,
+    EVENT_HOME_ALONE_ACTION_1,
+    EVENT_HOME_ALONE_ACTION_2,
+]
+
 
 # Floorplan (Home Alone live-view)
 # v1.5.3: moved off disk from custom_components/secure_me/floorplan/ (which

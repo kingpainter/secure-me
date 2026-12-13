@@ -14,7 +14,7 @@ This file just imports and registers them, and starts the notification
 dispatcher.
 """
 
-# VERSION = "2.5.0"
+# VERSION = "2.5.1"
 from __future__ import annotations
 
 import logging
@@ -70,7 +70,6 @@ from .ws_modules import (
     ws_save_module,
     ws_save_notification,
     ws_save_scheduled_test,
-    ws_set_fake_presence,
     ws_test_automation,
     ws_test_notification,
     ws_test_tts,
@@ -185,7 +184,6 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
     _register(ws_quick_test_lights)
     _register(ws_get_test_results)
     _register(ws_get_fake_presence)
-    _register(ws_set_fake_presence)
     _register(ws_get_home_alone_cameras)
     _register(ws_save_home_alone_cameras)
     # Auto Actions v2 (v1.5.0)

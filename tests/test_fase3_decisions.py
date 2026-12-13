@@ -8,6 +8,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from custom_components.secure_me import notification_dispatcher as nd
 from custom_components.secure_me.store import SecureMeStore
 
+from .conftest import wait_until
+
 
 def _tts_module():
     tts = MagicMock()
@@ -127,10 +129,9 @@ async def test_speaker_queue_plays_item_queued_after_idle_stop():
 
     with patch.object(SpeakerQueue, "IDLE_TIMEOUT", 0.05):
         await q.enqueue(job("a"))
-        await asyncio.sleep(0.2)  # worker idles out and stops
-        assert q._task is not None and q._task.done()
+        await wait_until(lambda: q._task is not None and q._task.done())  # idles out
         await q.enqueue(job("b"))  # must restart the worker and play
-        await asyncio.sleep(0.2)
+        await wait_until(lambda: played == ["a", "b"])
     assert played == ["a", "b"]
 
 

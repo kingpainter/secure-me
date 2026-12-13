@@ -36,10 +36,11 @@ import pytest
 
 from custom_components.secure_me.auto_actions import AutoActionsManager
 from custom_components.secure_me.const import (
-    STATE_ALARM_DISARMED,
     STATE_ALARM_ARMED_AWAY,
+    STATE_ALARM_DISARMED,
 )
 
+from .conftest import assert_stays, wait_until
 from .test_auto_actions import FakeAutoActionsStore, _aa_config
 
 
@@ -153,11 +154,11 @@ class TestStaleTrackerTimeout:
         coordinator = FakeReliabilityCoordinator()
         manager = AutoActionsManager(hass, coordinator, store)
         await manager.async_start()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: "person.flemming" in manager._tracker_stale_since)
         assert "person.flemming" in manager._tracker_stale_since
 
         hass.states.async_set("person.flemming", "not_home")
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: "person.flemming" not in manager._tracker_stale_since)
 
         assert "person.flemming" not in manager._tracker_stale_since
         await manager.async_stop()
@@ -187,7 +188,7 @@ class TestPeriodicStaleCheck:
         manager._home_empty = False
 
         manager._periodic_stale_check()
-        await asyncio.sleep(0.05)
+        await wait_until(lambda: manager._home_empty is True)
 
         assert manager._home_empty is True
         assert coordinator.arm_away_calls == 1
@@ -206,9 +207,7 @@ class TestPeriodicStaleCheck:
         manager._home_empty = True  # already in a cycle
 
         manager._periodic_stale_check()
-        await asyncio.sleep(0.05)
-
-        assert coordinator.arm_away_calls == 0
+        await assert_stays(lambda: coordinator.arm_away_calls != 0, 0.05)
 
     @pytest.mark.asyncio
     async def test_periodic_check_does_nothing_when_someone_home(self, hass):
@@ -221,8 +220,9 @@ class TestPeriodicStaleCheck:
         manager.async_refresh_trackers()
 
         manager._periodic_stale_check()
-        await asyncio.sleep(0.05)
-
+        await assert_stays(
+            lambda: manager._home_empty is True or coordinator.arm_away_calls != 0, 0.05
+        )
         assert manager._home_empty is False
         assert coordinator.arm_away_calls == 0
 
@@ -251,7 +251,7 @@ class TestFailedAutoArmReporting:
         manager._retry_alarm_after_delay = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm_failed" in manager._done_actions)
 
         assert "alarm_failed" in manager._done_actions
         assert "alarm" not in manager._done_actions
@@ -280,7 +280,7 @@ class TestFailedAutoArmReporting:
         manager._send_summary_notification = _capture_notification
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: bool(sent_messages))
 
         assert sent_messages  # notification was triggered once all settled
 
@@ -300,7 +300,7 @@ class TestFailedAutoArmReporting:
         manager._send_summary_notification = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm" in manager._done_actions)
 
         assert "alarm" in manager._done_actions
         assert "alarm_failed" not in manager._done_actions
@@ -389,7 +389,7 @@ class TestAlarmRetry:
         manager._send_summary_notification = AsyncMock()
 
         await manager.async_start()
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: "alarm_retry" in manager._action_tasks)
 
         assert "alarm_retry" in manager._action_tasks
         assert not manager._action_tasks["alarm_retry"].done()
