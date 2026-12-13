@@ -483,3 +483,30 @@ class AlarmStateMachine:
         self._state_change_callbacks.clear()
         self._countdown_callbacks.clear()
         _LOGGER.info("State machine cleaned up")
+
+
+async def run_arm_disarm_cycle(hass: Any, live: AlarmStateMachine) -> dict[str, Any]:
+    """Check that arm and disarm transitions work, without touching modules.
+
+    The probe is a separate AlarmStateMachine with no callbacks registered, so
+    the coordinator's _state_changed (siren, lights, lock, TTS) never runs.
+    The live machine is only read. If the live alarm is not disarmed, the
+    cycle is skipped and nothing is changed.
+    """
+    if live.current_state != STATE_ALARM_DISARMED:
+        return {
+            "status": "skipped",
+            "message": f"Alarm is {live.current_state} -- cycle test skipped",
+        }
+    probe = AlarmStateMachine(hass, exit_delay=0, entry_delay=0, trigger_time=0)
+    arm_call = await probe.arm_away(skip_delay=True)
+    armed = probe.current_state == STATE_ALARM_ARMED_AWAY
+    disarm_call = await probe.disarm()
+    disarmed = probe.current_state == STATE_ALARM_DISARMED
+    return {
+        "status": "pass"
+        if (arm_call and armed and disarm_call and disarmed)
+        else "fail",
+        "arm_ok": bool(arm_call and armed),
+        "disarm_ok": bool(disarm_call and disarmed),
+    }

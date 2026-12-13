@@ -10,163 +10,63 @@ Covers v0.4.0 changes:
 """
 # VERSION = "1.2.0"
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, call
-from .conftest import MockHass
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
+from custom_components.secure_me.modules.base import AlarmModule
+
+from .conftest import MockHass
 
 # ---------------------------------------------------------------------------
 # Minimal concrete subclass of AlarmModule for testing
 # ---------------------------------------------------------------------------
 
-class ConcreteModule:
-    """Minimal stand-in that mirrors AlarmModule without HA import complexity.
 
-    Reimplements only the retry/degraded logic under test so these tests
-    remain fast, isolated unit tests with no HA event-loop dependency.
+NOTIFY = MagicMock()
+
+
+@pytest.fixture(autouse=True)
+def _capture_notifications():
+    """Route persistent_notification.async_create to NOTIFY for every test."""
+    NOTIFY.reset_mock()
+    with patch("homeassistant.components.persistent_notification.async_create", NOTIFY):
+        yield
+
+
+class ConcreteModule(AlarmModule):
+    """Real AlarmModule subclass (T-4).
+
+    Earlier this class re-implemented the retry, degraded and recovery code,
+    so the tests checked a copy that could drift from production. The retry
+    and recovery logic under test is now the production code in modules/base.py.
+    retry_delay is 0 so the tests do not depend on wall-clock time.
     """
 
-    DEFAULT_RETRY_MAX = 3
-    DEFAULT_RETRY_DELAY = 2.0
-    DEFAULT_RETRY_BACKOFF = 2.0
-    NOTIFY_ID_MODULE_ERROR = "secure_me_module_error"
-    NOTIFY_ID_RECOVERY = "secure_me_recovery"
-
     def __init__(self, hass, config=None):
-        self.hass = hass
-        self.config = config or {}
-        self._enabled = self.config.get("enabled", True)
-        self._retry_max = self.config.get("retry_max", self.DEFAULT_RETRY_MAX)
-        self._retry_delay = self.config.get("retry_delay", self.DEFAULT_RETRY_DELAY)
-        self._retry_backoff = self.config.get("retry_backoff", self.DEFAULT_RETRY_BACKOFF)
-        self._consecutive_errors = 0
-        self._degraded = False
-        self._state_backup = {}
+        super().__init__(hass, {"retry_delay": 0, **(config or {})})
 
-    # -- Properties ----------------------------------------------------------
+    async def async_arm(self, mode: str) -> bool:
+        return True
 
-    @property
-    def enabled(self):
-        return self._enabled
+    async def async_disarm(self) -> bool:
+        return True
 
-    @property
-    def degraded(self):
-        return self._degraded
+    async def async_trigger(self) -> bool:
+        return True
 
-    @property
-    def module_name(self):
-        return self.__class__.__name__.replace("Module", "")
+    async def async_test(self):
+        return {"status": "pass"}
 
-    def enable(self):
-        self._enabled = True
-        self._degraded = False
-        self._consecutive_errors = 0
-
-    def disable(self):
-        self._enabled = False
-
-    # -- Retry logic (mirrors base.py exactly) -------------------------------
-
-    async def async_call_service_with_retry(self, domain, service,
-                                            service_data=None, target=None,
-                                            action="service_call"):
-        import asyncio
-        delay = self._retry_delay
-        for attempt in range(1, self._retry_max + 1):
-            try:
-                await self.hass.services.async_call(
-                    domain, service,
-                    service_data=service_data,
-                    target=target,
-                    blocking=True,
-                )
-                self._on_success(action)
-                return True
-            except Exception:
-                if attempt < self._retry_max:
-                    await asyncio.sleep(0)   # zero-sleep so tests run fast
-                    delay *= self._retry_backoff
-        self._on_failure(action)
-        return False
-
-    async def async_call_service(self, domain, service,
-                                 service_data=None, target=None):
-        try:
-            await self.hass.services.async_call(
-                domain, service,
-                service_data=service_data,
-                target=target,
-                blocking=True,
-            )
-            return True
-        except Exception:
-            return False
-
-    def _on_success(self, action):
-        previously_degraded = self._degraded
-        self._consecutive_errors = 0
-        self._degraded = False
-        if previously_degraded:
-            self.hass.components.persistent_notification.async_create(
-                message=f"Secure Me: Module '{self.module_name}' recovered.",
-                title="Secure Me - Recovery",
-                notification_id=f"{self.NOTIFY_ID_RECOVERY}_{self.module_name.lower()}",
-            )
-
-    def _on_failure(self, action):
-        self._consecutive_errors += 1
-        self._degraded = True
-        self.hass.components.persistent_notification.async_create(
-            message=f"Secure Me: Module '{self.module_name}' failed after "
-                    f"{self._retry_max} retries for '{action}'.",
-            title="Secure Me - Module Error",
-            notification_id=f"{self.NOTIFY_ID_MODULE_ERROR}_{self.module_name.lower()}",
-        )
-
-    # -- State helpers --------------------------------------------------------
-
-    def backup_state(self, entity_id):
-        state = self.hass.states.get(entity_id)
-        if state:
-            self._state_backup[entity_id] = {
-                "state": state.state,
-                "attributes": dict(state.attributes),
-            }
-
-    def get_backup_state(self, entity_id):
-        return self._state_backup.get(entity_id)
-
-    def clear_backup(self, entity_id=None):
-        if entity_id:
-            self._state_backup.pop(entity_id, None)
-        else:
-            self._state_backup.clear()
-
-    def is_entity_available(self, entity_id):
-        state = self.hass.states.get(entity_id)
-        return state is not None and state.state not in ("unavailable", "unknown")
-
-    def get_entity_state(self, entity_id):
-        state = self.hass.states.get(entity_id)
-        return state.state if state else None
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def make_hass_with_notification():
-    """Return MockHass with persistent_notification mock wired up."""
-    hass = MockHass()
-    hass.components = MagicMock()
-    hass.components.persistent_notification = MagicMock()
-    hass.components.persistent_notification.async_create = MagicMock()
-    return hass
+    return MockHass()
 
 
 # ---------------------------------------------------------------------------
 # Tests: retry success
 # ---------------------------------------------------------------------------
+
 
 class TestRetrySuccess:
     """Service call succeeds -- no degraded state set."""
@@ -177,7 +77,9 @@ class TestRetrySuccess:
         hass.services.async_call = AsyncMock()
         mod = ConcreteModule(hass)
 
-        result = await mod.async_call_service_with_retry("light", "turn_on", action="arm")
+        result = await mod.async_call_service_with_retry(
+            "light", "turn_on", action="arm"
+        )
         assert result is True
 
     @pytest.mark.asyncio
@@ -206,12 +108,14 @@ class TestRetrySuccess:
         mod = ConcreteModule(hass)
 
         await mod.async_call_service_with_retry(
-            "lock", "lock",
+            "lock",
+            "lock",
             target={"entity_id": "lock.front"},
             action="lock:front",
         )
         hass.services.async_call.assert_called_once_with(
-            "lock", "lock",
+            "lock",
+            "lock",
             service_data=None,
             target={"entity_id": "lock.front"},
             blocking=True,
@@ -221,6 +125,7 @@ class TestRetrySuccess:
 # ---------------------------------------------------------------------------
 # Tests: retry exhaustion -> degraded
 # ---------------------------------------------------------------------------
+
 
 class TestRetryExhaustion:
     """All retries fail -- module goes degraded and user is notified."""
@@ -259,10 +164,11 @@ class TestRetryExhaustion:
         mod = ConcreteModule(hass)
 
         await mod.async_call_service_with_retry("lock", "lock", action="lock_door")
-        hass.components.persistent_notification.async_create.assert_called_once()
-        call_kwargs = hass.components.persistent_notification.async_create.call_args
-        assert "Module Error" in call_kwargs.kwargs.get("title", "") or \
-               "Module Error" in str(call_kwargs)
+        NOTIFY.assert_called_once()
+        call_kwargs = NOTIFY.call_args
+        assert "Module Error" in call_kwargs.kwargs.get(
+            "title", ""
+        ) or "Module Error" in str(call_kwargs)
 
     @pytest.mark.asyncio
     async def test_retries_exactly_max_times(self):
@@ -288,6 +194,7 @@ class TestRetryExhaustion:
 # Tests: recovery after degraded
 # ---------------------------------------------------------------------------
 
+
 class TestRecoveryAfterDegraded:
     """Successful call after degraded state fires recovery notification."""
 
@@ -309,8 +216,8 @@ class TestRecoveryAfterDegraded:
         mod._degraded = True  # Pre-set degraded
 
         await mod.async_call_service_with_retry("light", "turn_on", action="arm")
-        hass.components.persistent_notification.async_create.assert_called_once()
-        call_kwargs = hass.components.persistent_notification.async_create.call_args
+        NOTIFY.assert_called_once()
+        call_kwargs = NOTIFY.call_args
         assert "Recovery" in str(call_kwargs)
 
     @pytest.mark.asyncio
@@ -321,12 +228,13 @@ class TestRecoveryAfterDegraded:
         mod = ConcreteModule(hass)
 
         await mod.async_call_service_with_retry("light", "turn_on", action="arm")
-        hass.components.persistent_notification.async_create.assert_not_called()
+        NOTIFY.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
 # Tests: async_call_service (single attempt, no retry)
 # ---------------------------------------------------------------------------
+
 
 class TestSingleAttemptCall:
     """async_call_service -- one attempt only, no degraded state side effects."""
@@ -371,6 +279,7 @@ class TestSingleAttemptCall:
 # ---------------------------------------------------------------------------
 # Tests: state backup/restore helpers
 # ---------------------------------------------------------------------------
+
 
 class TestStateBackup:
     """Backup and restore entity state helpers."""
@@ -424,6 +333,7 @@ class TestStateBackup:
 # Tests: entity availability helpers
 # ---------------------------------------------------------------------------
 
+
 class TestEntityHelpers:
     """is_entity_available and get_entity_state."""
 
@@ -465,6 +375,7 @@ class TestEntityHelpers:
 # ---------------------------------------------------------------------------
 # Tests: enable/disable
 # ---------------------------------------------------------------------------
+
 
 class TestModuleEnableDisable:
     """Enable/disable clears degraded state."""

@@ -1,9 +1,17 @@
 """Tests for Secure Me module system."""
 # VERSION = "1.2.0"
 
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from .conftest import MockModule, MockHass
+
+import pytest
+
+from custom_components.secure_me.state_machine import (
+    AlarmStateMachine,
+    run_arm_disarm_cycle,
+)
+from custom_components.secure_me.ws_modules import overall_severity
+
+from .conftest import MockHass, MockModule
 
 
 class TestModuleBase:
@@ -470,251 +478,101 @@ class TestSirenModuleDomainHandling:
 
 
 class TestAlarmCycleTest:
-    """Tests for Alarm Cycle Test in ws_run_test (Standard + Full)."""
-
-    def _make_state_machine(self, initial_state="disarmed"):
-        import asyncio
-
-        class FakeStateMachine:
-            def __init__(self):
-                self.current_state = initial_state
-                self.arm_calls = []
-                self.disarm_calls = 0
-
-            async def arm_away(self, skip_delay=False):
-                self.arm_calls.append({"mode": "away", "skip_delay": skip_delay})
-                self.current_state = "armed_away"
-                return True
-
-            async def disarm(self):
-                self.disarm_calls += 1
-                self.current_state = "disarmed"
-                return True
-
-        return FakeStateMachine()
+    """The arm/disarm cycle check calls the real code (state_machine.run_arm_disarm_cycle)."""
 
     @pytest.mark.asyncio
-    async def test_alarm_cycle_passes_when_disarmed(self):
-        sm = self._make_state_machine("disarmed")
-        alarm_cycle = {"status": "pass", "arm_ok": False, "disarm_ok": False}
-
-        if sm.current_state != "disarmed":
-            alarm_cycle["status"] = "skipped"
-        else:
-            arm_ok = await sm.arm_away(skip_delay=True)
-            actual_armed = sm.current_state == "armed_away"
-            alarm_cycle["arm_ok"] = arm_ok and actual_armed
-            disarm_ok = await sm.disarm()
-            actual_disarmed = sm.current_state == "disarmed"
-            alarm_cycle["disarm_ok"] = disarm_ok and actual_disarmed
-            if alarm_cycle["arm_ok"] and actual_disarmed:
-                alarm_cycle["status"] = "pass"
-
-        assert alarm_cycle["status"] == "pass"
-        assert alarm_cycle["arm_ok"] is True
-        assert alarm_cycle["disarm_ok"] is True
+    async def test_cycle_passes_on_disarmed_alarm(self):
+        live = AlarmStateMachine(MagicMock())
+        result = await run_arm_disarm_cycle(MagicMock(), live)
+        assert result["status"] == "pass"
+        assert result["arm_ok"] is True
+        assert result["disarm_ok"] is True
 
     @pytest.mark.asyncio
-    async def test_alarm_cycle_skipped_when_already_armed(self):
-        sm = self._make_state_machine("armed_away")
-        alarm_cycle = {"status": "pass", "arm_ok": False, "disarm_ok": False}
-
-        if sm.current_state != "disarmed":
-            alarm_cycle["status"] = "skipped"
-            alarm_cycle["message"] = f"Alarm is {sm.current_state} -- cycle test skipped"
-
-        assert alarm_cycle["status"] == "skipped"
-        assert sm.arm_calls == []
-        assert sm.disarm_calls == 0
+    async def test_cycle_skipped_when_live_alarm_armed(self):
+        live = AlarmStateMachine(MagicMock())
+        await live.arm_away(skip_delay=True)
+        result = await run_arm_disarm_cycle(MagicMock(), live)
+        assert result["status"] == "skipped"
+        assert live.current_state == "armed_away"
 
     @pytest.mark.asyncio
-    async def test_alarm_cycle_uses_skip_delay(self):
-        sm = self._make_state_machine("disarmed")
-        await sm.arm_away(skip_delay=True)
-        assert sm.arm_calls[0]["skip_delay"] is True
+    async def test_cycle_leaves_live_machine_disarmed(self):
+        live = AlarmStateMachine(MagicMock())
+        await run_arm_disarm_cycle(MagicMock(), live)
+        assert live.current_state == "disarmed"
 
     @pytest.mark.asyncio
-    async def test_alarm_cycle_always_disarms(self):
-        sm = self._make_state_machine("disarmed")
-        await sm.arm_away(skip_delay=True)
-        assert sm.current_state == "armed_away"
-        await sm.disarm()
-        assert sm.current_state == "disarmed"
-        assert sm.disarm_calls == 1
+    async def test_cycle_does_not_fire_live_callbacks(self):
+        live = AlarmStateMachine(MagicMock())
+        callback = AsyncMock()
+        live.add_state_change_callback(callback)
+        await run_arm_disarm_cycle(MagicMock(), live)
+        callback.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_alarm_cycle_final_state_is_disarmed(self):
-        sm = self._make_state_machine("disarmed")
-        await sm.arm_away(skip_delay=True)
-        await sm.disarm()
-        assert sm.current_state == "disarmed"
+    async def test_cycle_fails_when_arm_does_not_work(self):
+        live = AlarmStateMachine(MagicMock())
+        with patch.object(AlarmStateMachine, "arm_away", AsyncMock(return_value=False)):
+            result = await run_arm_disarm_cycle(MagicMock(), live)
+        assert result["status"] == "fail"
+        assert result["arm_ok"] is False
+
+
+def _results(**overrides):
+    """Minimal results dict in the shape _run_test_internal builds."""
+    base = {
+        "modules": {},
+        "warnings": [],
+        "sensors": {},
+        "environmental": {},
+        "siren_test": {},
+    }
+    base.update(overrides)
+    return base
+
+
+def _env(device_class, status):
+    """Environmental block shaped like _run_test_internal builds it."""
+    return {
+        "status": status,
+        "details": {"sensor.x": {"device_class": device_class, "status": status}},
+    }
 
 
 class TestSeveritySystem:
-    """Tests for severity-aware overall result calculation."""
+    """overall_severity() is the real production code in ws_modules.py."""
 
-    def _run_overall(self, module_results, sensor_results=None, alarm_cycle_status="pass"):
-        MODULE_SEVERITY = {
-            "siren":   "critical",
-            "lock":    "critical",
-            "camera":  "high",
-            "lights":  "medium",
-            "climate": "low",
-            "tts":     "low",
-        }
-        SENSOR_SEVERITY = {
-            "environmental": "critical",
-            "contact":       "high",
-            "motion":        "high",
-            "presence":      "medium",
-        }
+    def test_offline_smoke_sensor_is_critical(self):
+        assert overall_severity(_results(environmental=_env("smoke", "fail"))) == "critical"
 
-        critical_fails = []
-        high_fails = []
-        low_fails = []
+    def test_offline_moisture_sensor_is_critical(self):
+        assert overall_severity(_results(environmental=_env("moisture", "fail"))) == "critical"
 
-        for mod_id, m in module_results.items():
-            if m.get("status") not in ("fail", "error"):
-                continue
-            sev = MODULE_SEVERITY.get(mod_id, "medium")
-            if sev == "critical":
-                critical_fails.append(mod_id)
-            elif sev == "high":
-                high_fails.append(mod_id)
-            else:
-                low_fails.append(mod_id)
+    def test_offline_gas_sensor_is_fail_not_critical(self):
+        assert overall_severity(_results(environmental=_env("gas", "fail"))) == "fail"
 
-        critical_sensor_fails = []
-        high_sensor_fails = []
-        low_sensor_fails = []
-        for eid, s in (sensor_results or {}).items():
-            if s.get("status") != "fail":
-                continue
-            sev = SENSOR_SEVERITY.get(s.get("type", "contact"), "high")
-            if sev == "critical":
-                critical_sensor_fails.append(eid)
-            elif sev == "high":
-                high_sensor_fails.append(eid)
-            else:
-                low_sensor_fails.append(eid)
+    def test_critical_beats_other_failures(self):
+        results = _results(
+            environmental=_env("smoke", "fail"),
+            modules={"lock": {"status": "fail"}},
+        )
+        assert overall_severity(results) == "critical"
 
-        if alarm_cycle_status in ("fail", "error"):
-            critical_fails.append("alarm_cycle")
+    def test_module_failure_is_fail(self):
+        assert overall_severity(_results(modules={"lock": {"status": "fail"}})) == "fail"
 
-        if critical_fails or critical_sensor_fails:
-            overall = "critical"
-        elif high_fails or high_sensor_fails:
-            overall = "fail"
-        elif low_fails or low_sensor_fails or any(m.get("status") == "warning" for m in module_results.values()):
-            overall = "warning"
-        else:
-            overall = "pass"
+    def test_failed_alarm_cycle_is_fail(self):
+        assert overall_severity(_results(alarm_cycle={"status": "fail"})) == "fail"
 
-        return overall, critical_fails + critical_sensor_fails, high_fails + high_sensor_fails, low_fails
+    def test_skipped_alarm_cycle_does_not_fail(self):
+        assert overall_severity(_results(alarm_cycle={"status": "skipped"})) == "pass"
 
-    def test_all_pass_gives_pass(self):
-        mods = {"siren": {"status": "pass"}, "lock": {"status": "pass"}, "camera": {"status": "pass"}}
-        overall, cf, hf, lf = self._run_overall(mods)
-        assert overall == "pass"
-        assert cf == [] and hf == [] and lf == []
+    def test_warning_only_is_warning(self):
+        assert overall_severity(_results(warnings=["lock: low battery"])) == "warning"
 
-    def test_siren_fail_is_critical(self):
-        mods = {"siren": {"status": "fail"}, "lock": {"status": "pass"}}
-        overall, cf, _, _ = self._run_overall(mods)
-        assert overall == "critical"
-        assert "siren" in cf
-
-    def test_lock_fail_is_critical(self):
-        mods = {"lock": {"status": "fail"}, "camera": {"status": "pass"}}
-        overall, cf, _, _ = self._run_overall(mods)
-        assert overall == "critical"
-        assert "lock" in cf
-
-    def test_camera_fail_is_high(self):
-        mods = {"camera": {"status": "fail"}, "siren": {"status": "pass"}}
-        overall, cf, hf, _ = self._run_overall(mods)
-        assert overall == "fail"
-        assert cf == []
-        assert "camera" in hf
-
-    def test_climate_fail_is_warning(self):
-        mods = {"climate": {"status": "fail"}, "siren": {"status": "pass"}}
-        overall, cf, hf, lf = self._run_overall(mods)
-        assert overall == "warning"
-        assert cf == [] and hf == []
-        assert "climate" in lf
-
-    def test_tts_fail_is_warning(self):
-        mods = {"tts": {"status": "fail"}}
-        overall, _, _, lf = self._run_overall(mods)
-        assert overall == "warning"
-        assert "tts" in lf
-
-    def test_environmental_sensor_fail_is_critical(self):
-        sensors = {"binary_sensor.smoke": {"status": "fail", "type": "environmental"}}
-        overall, cf, _, _ = self._run_overall({}, sensors)
-        assert overall == "critical"
-        assert "binary_sensor.smoke" in cf
-
-    def test_contact_sensor_fail_is_high(self):
-        sensors = {"binary_sensor.door": {"status": "fail", "type": "contact"}}
-        overall, cf, hf, _ = self._run_overall({}, sensors)
-        assert overall == "fail"
-        assert cf == []
-        assert "binary_sensor.door" in hf
-
-    def test_presence_sensor_fail_is_warning(self):
-        sensors = {"device_tracker.person": {"status": "fail", "type": "presence"}}
-        overall, cf, hf, lf = self._run_overall({}, sensors)
-        assert overall == "warning"
-
-    def test_alarm_cycle_fail_is_critical(self):
-        mods = {"camera": {"status": "pass"}}
-        overall, cf, _, _ = self._run_overall(mods, alarm_cycle_status="fail")
-        assert overall == "critical"
-        assert "alarm_cycle" in cf
-
-    def test_critical_overrides_high(self):
-        mods = {
-            "siren":  {"status": "fail"},
-            "camera": {"status": "fail"},
-            "tts":    {"status": "fail"},
-        }
-        overall, cf, hf, lf = self._run_overall(mods)
-        assert overall == "critical"
-        assert "siren" in cf
-        assert "camera" in hf
-        assert "tts" in lf
-
-    def test_skipped_and_warned_dont_affect_overall(self):
-        mods = {
-            "siren":   {"status": "skipped"},
-            "climate": {"status": "warning"},
-            "lock":    {"status": "pass"},
-        }
-        overall, cf, hf, _ = self._run_overall(mods)
-        assert overall == "warning"
-        assert cf == [] and hf == []
-
-    def test_module_severity_map_completeness(self):
-        MODULE_SEVERITY = {
-            "siren": "critical", "lock": "critical",
-            "camera": "high",
-            "lights": "medium", "climate": "low", "tts": "low",
-        }
-        expected = {"siren", "lock", "camera", "lights", "climate", "tts"}
-        assert set(MODULE_SEVERITY.keys()) == expected
-
-    def test_sensor_severity_map_completeness(self):
-        SENSOR_SEVERITY = {
-            "environmental": "critical",
-            "contact": "high",
-            "motion": "high",
-            "presence": "medium",
-        }
-        expected = {"environmental", "contact", "motion", "presence"}
-        assert set(SENSOR_SEVERITY.keys()) == expected
-
+    def test_healthy_system_is_pass(self):
+        assert overall_severity(_results(environmental=_env("smoke", "pass"))) == "pass"
 
 class TestTTSSpeakerTargeting:
     """Regression tests for the REAL TTSModule._play_message speaker targeting.

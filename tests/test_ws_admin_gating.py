@@ -101,3 +101,60 @@ async def test_admin_passes_gate(hass, module_name, handler_name):
     # async_response on the connection, so they do not surface here.
     handler(hass, connection, {"id": 1})
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+# T-9: discover write handlers instead of trusting a hand-kept list. Arm and
+# disarm are intentionally NOT admin-only (any user with the PIN may use them),
+# so they are excluded here and covered by the PIN tests instead.
+_WRITE_PREFIXES = (
+    "ws_save_",
+    "ws_delete_",
+    "ws_import_",
+    "ws_register_",
+    "ws_run_",
+    "ws_test_",
+    "ws_quick_",
+    "ws_skip_",
+    "ws_set_",
+    "ws_reset_",
+)
+_CODE_GATED_EXCLUDED = {
+    "ws_arm_away",
+    "ws_arm_home",
+    "ws_arm_night",
+    "ws_arm_vacation",
+    "ws_arm_home_alone",
+    "ws_disarm",
+}
+
+
+def _discovered_write_handlers() -> list[tuple[str, str]]:
+    found = []
+    for module_name, module in _MODULES.items():
+        for attr in dir(module):
+            if attr.startswith(_WRITE_PREFIXES) and attr not in _CODE_GATED_EXCLUDED:
+                if callable(getattr(module, attr)):
+                    found.append((module_name, attr))
+    return sorted(found)
+
+
+def test_write_handler_discovery_finds_the_known_handlers():
+    names = {name for _, name in _discovered_write_handlers()}
+    assert "ws_save_zone" in names
+    assert "ws_save_user" in names
+    assert "ws_save_scheduled_test" in names
+    assert "ws_run_test" in names
+    assert len(names) >= 20
+
+
+@pytest.mark.parametrize(("module_name", "handler_name"), _discovered_write_handlers())
+@pytest.mark.asyncio
+async def test_every_write_handler_rejects_non_admin(hass, module_name, handler_name):
+    handler = _handler(module_name, handler_name)
+    connection = _Connection(is_admin=False)
+
+    with pytest.raises(Unauthorized):
+        handler(hass, connection, {"id": 1})
+
+    connection.send_result.assert_not_called()
+    await hass.async_block_till_done(wait_background_tasks=True)

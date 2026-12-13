@@ -22,6 +22,7 @@ from .const import (
 )
 from .module_dispatch import get_module_entity_ids as _get_module_entity_ids
 from .module_dispatch import normalize_module_config as _normalize_module_config
+from .state_machine import run_arm_disarm_cycle
 from .ws_helpers import _discover_batteries, _get_coordinator, _get_store
 
 _LOGGER = logging.getLogger(__name__)
@@ -690,6 +691,41 @@ async def ws_get_health_summary(
 #
 
 
+# Sensor device classes whose failure is safety-critical (smoke, water leak).
+CRITICAL_DEVICE_CLASSES = frozenset({"smoke", "moisture"})
+
+
+def overall_severity(results: dict[str, Any]) -> str:
+    """Return the severity of a test run: critical, fail, warning or pass.
+
+    critical: an offline smoke or moisture sensor in the environmental block.
+    fail: a module, sensor, siren or alarm-cycle failure.
+    warning: a module warning or a top-level warning.
+    pass: everything else.
+    """
+    env_details = results.get("environmental", {}).get("details", {}) or {}
+    if any(
+        s.get("status") == "fail" and s.get("device_class") in CRITICAL_DEVICE_CLASSES
+        for s in env_details.values()
+    ):
+        return "critical"
+    any_fail = any(
+        m.get("status") in ("fail", "error") for m in results["modules"].values()
+    )
+    sensor_fail = results.get("sensors", {}).get("status") == "fail"
+    env_fail = results.get("environmental", {}).get("status") == "fail"
+    siren_fail = results.get("siren_test", {}).get("success") is False
+    cycle_fail = results.get("alarm_cycle", {}).get("status") == "fail"
+    if any_fail or sensor_fail or env_fail or siren_fail or cycle_fail:
+        return "fail"
+    if (
+        any(m.get("status") == "warning" for m in results["modules"].values())
+        or results["warnings"]
+    ):
+        return "warning"
+    return "pass"
+
+
 async def _run_test_internal(hass: HomeAssistant, test_type: str) -> dict[str, Any]:
     """Run a system test and return results dict.
 
@@ -945,23 +981,23 @@ async def _run_test_internal(hass: HomeAssistant, test_type: str) -> dict[str, A
                         trend["newly_unavailable"].append(eid)
     results["trend"] = trend
 
+    # --- Alarm arm/disarm cycle (full test only) ---
+    # Runs on an isolated state machine, so no module is triggered.
+    if test_type == "full" and coordinator is not None:
+        results["alarm_cycle"] = await run_arm_disarm_cycle(
+            hass, coordinator.state_machine
+        )
+
     # --- Overall result ---
     duration = round(time.time() - start_time, 1)
     results["duration_seconds"] = duration
 
-    any_fail = any(
-        m.get("status") in ("fail", "error") for m in results["modules"].values()
+    results["severity"] = overall_severity(results)
+    # "overall" keeps its old values (pass/warning/fail) so the panel is
+    # unchanged. A critical result is shown as "fail" and flagged in "severity".
+    results["overall"] = (
+        "fail" if results["severity"] == "critical" else results["severity"]
     )
-    sensor_fail = results.get("sensors", {}).get("status") == "fail"
-    env_fail = results.get("environmental", {}).get("status") == "fail"
-    siren_fail = results.get("siren_test", {}).get("success") is False
-    if any_fail or sensor_fail or env_fail or siren_fail:
-        results["overall"] = "fail"
-    elif (
-        any(m.get("status") == "warning" for m in results["modules"].values())
-        or results["warnings"]
-    ):
-        results["overall"] = "warning"
 
     passed = sum(1 for m in results["modules"].values() if m.get("status") == "pass")
     failed = sum(

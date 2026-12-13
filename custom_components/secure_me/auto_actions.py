@@ -64,12 +64,11 @@ from .const import (
     NOTIFY_ID_AUTO_ACTIONS,
     STATE_ALARM_DISARMED,
 )
-from .engine.base_engine import BaseEngine
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class AutoActionsManager(BaseEngine):
+class AutoActionsManager:
     """Manages presence-based automatic actions for Secure Me.
 
     Lifecycle:
@@ -91,7 +90,12 @@ class AutoActionsManager(BaseEngine):
         config: dict[str, Any] | None = None,
     ) -> None:
         """Initialize AutoActionsManager."""
-        super().__init__(hass, config or {})
+        # Formerly inherited from engine/base_engine.BaseEngine (removed in
+        # phase 5). Only these attributes were used by the base class.
+        self.hass = hass
+        self.config = config or {}
+        self.logger = _LOGGER
+        self._running = False
         self.coordinator = coordinator
         self.store = store
 
