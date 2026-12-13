@@ -40,6 +40,9 @@ PROTECTED_HANDLERS: list[tuple[str, str]] = [
     ("ws_sensors", "ws_get_ha_nfc_tags"),
     ("ws_sensors", "ws_get_persons"),
     ("ws_sensors", "ws_get_ha_users"),
+    # Admin-only commands that run code or services (B-6, B-24); not get_* commands
+    ("ws_modules", "ws_run_test"),
+    ("ws_modules", "ws_test_automation"),
 ]
 
 
@@ -68,7 +71,7 @@ class _Connection:
 
 def test_protected_list_is_complete() -> None:
     """Guard against the list drifting: 24 get_* commands plus skip_delay."""
-    assert len(PROTECTED_HANDLERS) == 25
+    assert len(PROTECTED_HANDLERS) == 27
     get_commands = [
         name for _, name in PROTECTED_HANDLERS if name.startswith("ws_get_")
     ]

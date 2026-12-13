@@ -1,5 +1,5 @@
 """Home Assistant services for Secure Me.
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 
 Registers the secure_me.* services documented in services.yaml, wiring each
 one to the same coordinator methods used by the alarm_control_panel entity
@@ -26,6 +26,7 @@ import logging
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -51,17 +52,29 @@ SERVICE_ENABLE_MODULE = "enable_module"
 SERVICE_DISABLE_MODULE = "disable_module"
 
 ATTR_SKIP_DELAY = "skip_delay"
-ATTR_FORCE = "force"
 ATTR_SOURCE = "source"
 ATTR_MODULE_ID = "module_id"
 
 _MODULE_IDS = ("camera", "lock", "lights", "climate", "siren", "tts")
 
+
+async def _caller_is_admin(hass: HomeAssistant, call: ServiceCall) -> bool:
+    """Return True for a call without a user, or a call made by an admin user.
+
+    Automations and scripts have no user and are trusted. A call made by a user
+    in Home Assistant must come from an admin (B-3, punkt 1.3).
+    """
+    user_id = call.context.user_id
+    if user_id is None:
+        return True
+    user = await hass.auth.async_get_user(user_id)
+    return user is not None and user.is_admin
+
+
 _ARM_SCHEMA = vol.Schema(
     {
-        vol.Optional(ATTR_CODE): cv.string,
+        vol.Required(ATTR_CODE): cv.string,
         vol.Optional(ATTR_SKIP_DELAY, default=False): cv.boolean,
-        vol.Optional(ATTR_FORCE, default=False): cv.boolean,
     }
 )
 
@@ -102,10 +115,13 @@ def async_register_services(hass: HomeAssistant) -> None:
         if not coordinator:
             _LOGGER.error("secure_me.arm_away: coordinator not ready")
             return
+        code = call.data.get(ATTR_CODE)
+        if not coordinator.validate_code(code):
+            _LOGGER.warning("secure_me.arm_away refused: invalid or missing code")
+            return
         await coordinator.async_arm_away(
-            code=call.data.get(ATTR_CODE),
+            code=code,
             skip_delay=call.data.get(ATTR_SKIP_DELAY, False),
-            force=call.data.get(ATTR_FORCE, False),
         )
 
     async def _handle_arm_home(call: ServiceCall) -> None:
@@ -113,10 +129,13 @@ def async_register_services(hass: HomeAssistant) -> None:
         if not coordinator:
             _LOGGER.error("secure_me.arm_home: coordinator not ready")
             return
+        code = call.data.get(ATTR_CODE)
+        if not coordinator.validate_code(code):
+            _LOGGER.warning("secure_me.arm_home refused: invalid or missing code")
+            return
         await coordinator.async_arm_home(
-            code=call.data.get(ATTR_CODE),
+            code=code,
             skip_delay=call.data.get(ATTR_SKIP_DELAY, False),
-            force=call.data.get(ATTR_FORCE, False),
         )
 
     async def _handle_arm_night(call: ServiceCall) -> None:
@@ -124,10 +143,13 @@ def async_register_services(hass: HomeAssistant) -> None:
         if not coordinator:
             _LOGGER.error("secure_me.arm_night: coordinator not ready")
             return
+        code = call.data.get(ATTR_CODE)
+        if not coordinator.validate_code(code):
+            _LOGGER.warning("secure_me.arm_night refused: invalid or missing code")
+            return
         await coordinator.async_arm_night(
-            code=call.data.get(ATTR_CODE),
+            code=code,
             skip_delay=call.data.get(ATTR_SKIP_DELAY, False),
-            force=call.data.get(ATTR_FORCE, False),
         )
 
     async def _handle_arm_vacation(call: ServiceCall) -> None:
@@ -135,10 +157,13 @@ def async_register_services(hass: HomeAssistant) -> None:
         if not coordinator:
             _LOGGER.error("secure_me.arm_vacation: coordinator not ready")
             return
+        code = call.data.get(ATTR_CODE)
+        if not coordinator.validate_code(code):
+            _LOGGER.warning("secure_me.arm_vacation refused: invalid or missing code")
+            return
         await coordinator.async_arm_vacation(
-            code=call.data.get(ATTR_CODE),
+            code=code,
             skip_delay=call.data.get(ATTR_SKIP_DELAY, False),
-            force=call.data.get(ATTR_FORCE, False),
         )
 
     async def _handle_arm_home_alone(call: ServiceCall) -> None:
@@ -146,10 +171,13 @@ def async_register_services(hass: HomeAssistant) -> None:
         if not coordinator:
             _LOGGER.error("secure_me.arm_home_alone: coordinator not ready")
             return
+        code = call.data.get(ATTR_CODE)
+        if not coordinator.validate_code(code):
+            _LOGGER.warning("secure_me.arm_home_alone refused: invalid or missing code")
+            return
         await coordinator.async_arm_home_alone(
-            code=call.data.get(ATTR_CODE),
+            code=code,
             skip_delay=call.data.get(ATTR_SKIP_DELAY, False),
-            force=call.data.get(ATTR_FORCE, False),
         )
 
     async def _handle_disarm(call: ServiceCall) -> None:
@@ -160,6 +188,9 @@ def async_register_services(hass: HomeAssistant) -> None:
         await coordinator.async_disarm(code=call.data.get(ATTR_CODE))
 
     async def _handle_trigger(call: ServiceCall) -> None:
+        if not await _caller_is_admin(hass, call):
+            _LOGGER.warning("secure_me.trigger refused: caller is not an admin")
+            raise Unauthorized(context=call.context)
         coordinator = _get_coordinator(hass)
         if not coordinator:
             _LOGGER.error("secure_me.trigger: coordinator not ready")
@@ -167,6 +198,9 @@ def async_register_services(hass: HomeAssistant) -> None:
         await coordinator.async_trigger(source=call.data.get(ATTR_SOURCE, "manual"))
 
     async def _handle_run_test(call: ServiceCall) -> None:
+        if not await _caller_is_admin(hass, call):
+            _LOGGER.warning("secure_me.run_test refused: caller is not an admin")
+            raise Unauthorized(context=call.context)
         coordinator = _get_coordinator(hass)
         if not coordinator:
             _LOGGER.error("secure_me.run_test: coordinator not ready")

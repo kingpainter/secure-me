@@ -39,24 +39,28 @@ class FakeServicesCoordinator:
         self.calls: list[tuple] = []
         self.module_configs: dict[str, dict] = {}
 
-    async def async_arm_away(self, code=None, skip_delay=False, force=False):
-        self.calls.append(("arm_away", code, skip_delay, force))
+    def validate_code(self, code):
+        # Only "1234" is a valid code in these tests (B-2: arm services check it)
+        return code == "1234"
+
+    async def async_arm_away(self, code=None, skip_delay=False):
+        self.calls.append(("arm_away", code, skip_delay))
         return True
 
-    async def async_arm_home(self, code=None, skip_delay=False, force=False):
-        self.calls.append(("arm_home", code, skip_delay, force))
+    async def async_arm_home(self, code=None, skip_delay=False):
+        self.calls.append(("arm_home", code, skip_delay))
         return True
 
-    async def async_arm_night(self, code=None, skip_delay=False, force=False):
-        self.calls.append(("arm_night", code, skip_delay, force))
+    async def async_arm_night(self, code=None, skip_delay=False):
+        self.calls.append(("arm_night", code, skip_delay))
         return True
 
-    async def async_arm_vacation(self, code=None, skip_delay=False, force=False):
-        self.calls.append(("arm_vacation", code, skip_delay, force))
+    async def async_arm_vacation(self, code=None, skip_delay=False):
+        self.calls.append(("arm_vacation", code, skip_delay))
         return True
 
-    async def async_arm_home_alone(self, code=None, skip_delay=False, force=False):
-        self.calls.append(("arm_home_alone", code, skip_delay, force))
+    async def async_arm_home_alone(self, code=None, skip_delay=False):
+        self.calls.append(("arm_home_alone", code, skip_delay))
         return True
 
     async def async_disarm(self, code=None):
@@ -158,22 +162,36 @@ class TestArmServices:
 
         await hass.services.async_call(
             DOMAIN, service,
-            {"code": "1234", "skip_delay": True, "force": True},
+            {"code": "1234", "skip_delay": True},
             blocking=True,
         )
 
-        assert coordinator.calls == [(method_name, "1234", True, True)]
+        assert coordinator.calls == [(method_name, "1234", True)]
 
     @pytest.mark.asyncio
-    async def test_arm_away_defaults_without_code(self, hass):
-        """code is optional on arm services; skip_delay/force default to False."""
+    async def test_arm_away_without_code_is_rejected_by_schema(self, hass):
+        """B-2: code is required on arm services (vol.Required in _ARM_SCHEMA)."""
         coordinator = FakeServicesCoordinator()
         _wire(hass, coordinator=coordinator)
         async_register_services(hass)
 
-        await hass.services.async_call(DOMAIN, "arm_away", {}, blocking=True)
+        with pytest.raises(Exception):
+            await hass.services.async_call(DOMAIN, "arm_away", {}, blocking=True)
 
-        assert coordinator.calls == [("arm_away", None, False, False)]
+        assert coordinator.calls == []
+
+    @pytest.mark.asyncio
+    async def test_arm_away_with_wrong_code_is_refused(self, hass):
+        """B-2: a code that does not validate never reaches the arm method."""
+        coordinator = FakeServicesCoordinator()
+        _wire(hass, coordinator=coordinator)
+        async_register_services(hass)
+
+        await hass.services.async_call(
+            DOMAIN, "arm_away", {"code": "9999"}, blocking=True
+        )
+
+        assert coordinator.calls == []
 
     @pytest.mark.asyncio
     async def test_arm_service_no_coordinator_does_not_raise(self, hass):
@@ -182,7 +200,9 @@ class TestArmServices:
         _wire(hass)  # no coordinator, no store
         async_register_services(hass)
 
-        await hass.services.async_call(DOMAIN, "arm_away", {}, blocking=True)  # must not raise
+        await hass.services.async_call(
+            DOMAIN, "arm_away", {"code": "1234"}, blocking=True
+        )  # must not raise
 
 
 # -----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 """WebSocket API — Sensor, Zone and User commands for Secure Me."""
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 from __future__ import annotations
 
 import logging
@@ -532,7 +532,7 @@ async def ws_get_nfc_tags(
         vol.Required("user_id"): str,
         vol.Required("action"): vol.In(["disarm", "arm_away"]),
         vol.Required("name"): str,
-        vol.Optional("requires_pin", default=False): bool,
+        vol.Optional("requires_pin", default=True): bool,
     }
 )
 @require_admin
@@ -552,7 +552,7 @@ async def ws_register_nfc_tag(
     user_id = msg["user_id"]
     action = msg["action"]
     name = msg["name"]
-    requires_pin = msg.get("requires_pin", False)
+    requires_pin = msg.get("requires_pin", True)
 
     await store.async_save_nfc_tag(tag_id, user_id, action, name, requires_pin)
     connection.send_result(msg["id"], {"success": True})
@@ -662,7 +662,7 @@ async def ws_get_ha_nfc_tags(
         vol.Required("tag_id"): str,
         vol.Required("action"): str,
         vol.Optional("name"): str,
-        vol.Optional("requires_pin", default=False): bool,
+        vol.Optional("requires_pin", default=True): bool,
     }
 )
 @require_admin
@@ -681,7 +681,7 @@ async def ws_import_nfc_tag(
     tag_id = msg.get("tag_id")
     action = msg.get("action")
     name = msg.get("name", tag_id)
-    requires_pin = msg.get("requires_pin", False)
+    requires_pin = msg.get("requires_pin", True)
 
     if not tag_id or not action:
         connection.send_error(msg["id"], "invalid_params", "Missing tag_id or action")

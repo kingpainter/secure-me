@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
+import asyncio
 import base64
 import concurrent.futures
 import logging
@@ -109,9 +110,10 @@ class _MigratableStore(Store[dict[str, Any]]):
             for zone_cfg in data.get("zones", {}).values():
                 zone_cfg.setdefault("arm_modes", ["away"])
 
-            # Add requires_pin to existing NFC tags (default: False)
+            # Add requires_pin to existing NFC tags (default: True, B-5).
+            # Existing tags keep the value they already have.
             for tag_cfg in data.get("nfc_tags", {}).values():
-                tag_cfg.setdefault("requires_pin", False)
+                tag_cfg.setdefault("requires_pin", True)
 
             # Users: mark existing codes as plaintext so we can re-hash on
             # next save. We do NOT re-hash here (no blocking crypto in migration).
@@ -160,6 +162,23 @@ class SecureMeStore:
             self._data = stored
         else:
             self._data = self._default_data()
+
+        # B-7 (punkt 1.7): hash any plaintext code left from older versions.
+        # bcrypt runs in the executor so the event loop is not blocked. After
+        # this, every stored code is hashed and the plaintext path is gone.
+        loop = asyncio.get_running_loop()
+        rehashed = 0
+        for user_cfg in self._data.get("users", {}).values():
+            code = user_cfg.get("code")
+            if code and not user_cfg.get("code_hashed", False):
+                user_cfg["code"] = await loop.run_in_executor(
+                    self._executor, self._hash_code, code
+                )
+                user_cfg["code_hashed"] = True
+                rehashed += 1
+        if rehashed:
+            _LOGGER.info("Hashed %d plaintext user code(s) on load -- saving", rehashed)
+            await self._store.async_save(self._data)
 
         # v1.5.0: Lazy backfill of floorplan key for stores written before
         # the feature existed. Pure additive -- no schema-version bump needed.
@@ -604,10 +623,10 @@ class SecureMeStore:
             stored = user.get("code", "")
             if not stored:
                 return (uid, user) if not code else None
-            if user.get("code_hashed", False):
-                return (uid, user) if self._check_code(code, stored) else None
-            # Legacy plaintext fallback
-            return (uid, user) if stored == code else None
+            if not user.get("code_hashed", False):
+                # B-7: codes are hashed on load; an unhashed code is never accepted
+                return None
+            return (uid, user) if self._check_code(code, stored) else None
 
         if user_id:
             user = users.get(user_id)
@@ -704,7 +723,7 @@ class SecureMeStore:
         user_id: str,
         action: str,
         name: str,
-        requires_pin: bool = False,
+        requires_pin: bool = True,
     ) -> None:
         """Register a new NFC tag.
 
@@ -713,7 +732,7 @@ class SecureMeStore:
             user_id: User ID that this tag is assigned to
             action: "disarm" or "arm_away"
             name: Display name for the tag
-            requires_pin: Whether PIN verification is required (default: False)
+            requires_pin: Whether PIN verification is required (default: True, B-5)
         """
         nfc_tags = self._data.setdefault("nfc_tags", {})
         nfc_tags[tag_id] = {

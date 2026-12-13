@@ -1,5 +1,5 @@
 # Services for Secure Me integration
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 
 arm_away:
   name: Arm Away
@@ -8,20 +8,13 @@ arm_away:
     code:
       name: Code
       description: Alarm code for validation.
-      required: false
+      required: true
       example: "1234"
       selector:
         text:
     skip_delay:
       name: Skip Delay
       description: Skip exit delay and arm immediately.
-      required: false
-      default: false
-      selector:
-        boolean:
-    force:
-      name: Force
-      description: Bypass the open-sensor check and force arming.
       required: false
       default: false
       selector:
@@ -34,20 +27,13 @@ arm_home:
     code:
       name: Code
       description: Alarm code for validation.
-      required: false
+      required: true
       example: "1234"
       selector:
         text:
     skip_delay:
       name: Skip Delay
       description: Skip exit delay and arm immediately.
-      required: false
-      default: false
-      selector:
-        boolean:
-    force:
-      name: Force
-      description: Bypass the open-sensor check and force arming.
       required: false
       default: false
       selector:
@@ -60,20 +46,13 @@ arm_night:
     code:
       name: Code
       description: Alarm code for validation.
-      required: false
+      required: true
       example: "1234"
       selector:
         text:
     skip_delay:
       name: Skip Delay
       description: Skip exit delay and arm immediately.
-      required: false
-      default: false
-      selector:
-        boolean:
-    force:
-      name: Force
-      description: Bypass the open-sensor check and force arming.
       required: false
       default: false
       selector:
@@ -86,20 +65,13 @@ arm_vacation:
     code:
       name: Code
       description: Alarm code for validation.
-      required: false
+      required: true
       example: "1234"
       selector:
         text:
     skip_delay:
       name: Skip Delay
       description: Skip exit delay and arm immediately.
-      required: false
-      default: false
-      selector:
-        boolean:
-    force:
-      name: Force
-      description: Bypass the open-sensor check and force arming.
       required: false
       default: false
       selector:
@@ -117,20 +89,13 @@ arm_home_alone:
     code:
       name: Code
       description: Alarm code for validation.
-      required: false
+      required: true
       example: "1234"
       selector:
         text:
     skip_delay:
       name: Skip Delay
       description: Skip exit delay and arm immediately.
-      required: false
-      default: false
-      selector:
-        boolean:
-    force:
-      name: Force
-      description: Bypass the open-sensor check and force arming.
       required: false
       default: false
       selector:

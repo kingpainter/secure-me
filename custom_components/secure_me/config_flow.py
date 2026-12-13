@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol

@@ -1,6 +1,6 @@
 """WebSocket API — Arm, Disarm and Special Feature commands for Secure Me."""
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 from __future__ import annotations
 
 import logging
@@ -67,7 +67,6 @@ async def _verify_pin_for_remote_action(
         vol.Required("type"): f"{DOMAIN}/arm_away",
         vol.Optional("code"): str,
         vol.Optional("pin"): str,
-        vol.Optional("force", default=False): bool,
     }
 )
 @async_response
@@ -78,7 +77,6 @@ async def ws_arm_away(
 ) -> None:
     """Arm in away mode via WebSocket.
 
-    force=True skips the open-sensor check (bypass all open sensors).
     Requires PIN if provided (for remote requests via HA cloud/app).
     """
     coordinator = _get_coordinator(hass)
@@ -106,9 +104,8 @@ async def ws_arm_away(
     if not coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
-    force = bool(msg.get("force", False))
-    success = await coordinator.async_arm_away(code=code, force=force)
-    bypassed = coordinator.bypassed_sensors if success and not force else []
+    success = await coordinator.async_arm_away(code=code)
+    bypassed = coordinator.bypassed_sensors if success else []
     connection.send_result(
         msg["id"],
         {
@@ -123,7 +120,6 @@ async def ws_arm_away(
         vol.Required("type"): f"{DOMAIN}/arm_home",
         vol.Optional("code"): str,
         vol.Optional("pin"): str,
-        vol.Optional("force", default=False): bool,
     }
 )
 @async_response
@@ -134,7 +130,6 @@ async def ws_arm_home(
 ) -> None:
     """Arm in home mode via WebSocket.
 
-    force=True skips the open-sensor check (bypass all open sensors).
     Requires PIN if provided (for remote requests via HA cloud/app).
     """
     coordinator = _get_coordinator(hass)
@@ -162,9 +157,8 @@ async def ws_arm_home(
     if not coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
-    force = bool(msg.get("force", False))
-    success = await coordinator.async_arm_home(code=code, force=force)
-    bypassed = coordinator.bypassed_sensors if success and not force else []
+    success = await coordinator.async_arm_home(code=code)
+    bypassed = coordinator.bypassed_sensors if success else []
     connection.send_result(
         msg["id"],
         {

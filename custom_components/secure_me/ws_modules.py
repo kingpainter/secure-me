@@ -1,6 +1,6 @@
 """WebSocket API — Module, Notification, Test and Presence commands for Secure Me."""
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 from __future__ import annotations
 
 import asyncio
@@ -481,6 +481,30 @@ async def ws_delete_automation(
     connection.send_result(msg["id"], {"success": success})
 
 
+# B-24 (punkt 1.11): services a test run of an automation may call. Anything
+# else is refused before any action runs. A domain mapped to None allows every
+# service in that domain (notify.*).
+_TEST_ALLOWED_SERVICES: dict[str, frozenset[str] | None] = {
+    "lock": frozenset({"lock", "unlock"}),
+    "light": frozenset({"turn_on", "turn_off"}),
+    "switch": frozenset({"turn_on", "turn_off"}),
+    "siren": frozenset({"turn_on", "turn_off"}),
+    "camera": frozenset({"turn_on", "turn_off"}),
+    "input_boolean": frozenset({"turn_on", "turn_off"}),
+    "climate": frozenset({"set_temperature", "set_hvac_mode", "set_preset_mode"}),
+    "tts": frozenset({"cloud_say", "speak"}),
+    "notify": None,
+}
+
+
+def _test_service_allowed(domain: str, service: str) -> bool:
+    """Return True if a test run may call domain.service."""
+    if domain not in _TEST_ALLOWED_SERVICES:
+        return False
+    allowed = _TEST_ALLOWED_SERVICES[domain]
+    return allowed is None or service in allowed
+
+
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/test_automation",
@@ -506,17 +530,29 @@ async def ws_test_automation(
         connection.send_error(msg["id"], "not_found", "Automation not found")
         return
 
-    # Execute the automation's actions
+    # B-24: check every action before running any, so a refused service never
+    # runs part of the automation.
+    actions = auto.get("actions", [])
+    calls: list[tuple[str, str, dict[str, Any]]] = []
+    for action in actions:
+        service_target = action.get("service", "")
+        if "." not in service_target:
+            continue
+        domain, service = service_target.split(".", 1)
+        if not _test_service_allowed(domain, service):
+            _LOGGER.warning(
+                "Test refused: %s is not an allowed test service", service_target
+            )
+            connection.send_result(
+                msg["id"],
+                {"success": False, "error": f"not_allowed: {service_target}"},
+            )
+            return
+        calls.append((domain, service, action.get("data", {})))
+
     try:
-        actions = auto.get("actions", [])
-        for action in actions:
-            service_target = action.get("service", "")
-            if "." in service_target:
-                domain, service = service_target.split(".", 1)
-                service_data = action.get("data", {})
-                await hass.services.async_call(
-                    domain, service, service_data, blocking=True
-                )
+        for domain, service, service_data in calls:
+            await hass.services.async_call(domain, service, service_data, blocking=True)
 
         connection.send_result(msg["id"], {"success": True})
     except Exception as err:

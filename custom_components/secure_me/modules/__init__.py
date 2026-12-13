@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 from .base import AlarmModule
 from .camera import CameraModule
 from .climate import ClimateModule

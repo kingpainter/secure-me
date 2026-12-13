@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.4.0"
+# VERSION = "2.5.0"
 import asyncio
 import logging
 import time
@@ -341,27 +341,25 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
         _LOGGER.info("Received push action: %s", action)
 
-        # Build the coroutine for the requested action
+        # B-2 (punkt 1.2): arm and disarm push actions carry no code, so they
+        # are refused. The panel, the WebSocket API and code-checked services
+        # are the only ways to arm or disarm.
+        if action in (
+            EVENT_ACTION_DISARM,
+            EVENT_ACTION_FORCE_ARM,
+            EVENT_ACTION_RETRY_ARM,
+            EVENT_ACTION_ARM_AWAY,
+            EVENT_ACTION_ARM_HOME,
+            EVENT_ACTION_ARM_NIGHT,
+            EVENT_ACTION_ARM_VACATION,
+            EVENT_ACTION_ARM_HOME_ALONE,
+        ):
+            _LOGGER.warning("Push action %s refused: a code is required", action)
+            return
+
+        # Build the coroutine for the Home Alone quick responses
         coro: Any
-        if action == EVENT_ACTION_DISARM:
-            coro = self.async_disarm()
-        elif action == EVENT_ACTION_FORCE_ARM:
-            mode = self._last_arm_mode or STATE_ALARM_ARMED_AWAY
-            coro = self._arm_by_state(mode, skip_delay=True, force=True)
-        elif action == EVENT_ACTION_RETRY_ARM:
-            mode = self._last_arm_mode or STATE_ALARM_ARMED_AWAY
-            coro = self._arm_by_state(mode)
-        elif action == EVENT_ACTION_ARM_AWAY:
-            coro = self.async_arm_away()
-        elif action == EVENT_ACTION_ARM_HOME:
-            coro = self.async_arm_home()
-        elif action == EVENT_ACTION_ARM_NIGHT:
-            coro = self.async_arm_night()
-        elif action == EVENT_ACTION_ARM_VACATION:
-            coro = self.async_arm_vacation()
-        elif action == EVENT_ACTION_ARM_HOME_ALONE:
-            coro = self.async_arm_home_alone()
-        elif action in (EVENT_HOME_ALONE_ACTION_1, EVENT_HOME_ALONE_ACTION_2):
+        if action in (EVENT_HOME_ALONE_ACTION_1, EVENT_HOME_ALONE_ACTION_2):
             # Quick-response tap on a Home Alone door notification -- speak
             # the corresponding message on that door's configured speaker.
             from .notification_dispatcher import handle_home_alone_quick_response
@@ -377,12 +375,10 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         self._push_tasks.add(task)
         task.add_done_callback(self._push_tasks.discard)
 
-    async def _arm_by_state(
-        self, state: str, skip_delay: bool = False, force: bool = False
-    ) -> bool:
+    async def _arm_by_state(self, state: str, skip_delay: bool = False) -> bool:
         """Arm in the mode corresponding to an alarm state string."""
         if state == STATE_ALARM_ARMED_AWAY:
-            return await self.async_arm_away(skip_delay=skip_delay, force=force)
+            return await self.async_arm_away(skip_delay=skip_delay)
         if state == STATE_ALARM_ARMED_HOME:
             return await self.async_arm_home(skip_delay=skip_delay)
         if state == STATE_ALARM_ARMED_NIGHT:
@@ -729,12 +725,8 @@ class SecureMeCoordinator(DataUpdateCoordinator):
     # ── Code validation ──────────────────────────────────────────────────────
 
     def _code_required(self) -> bool:
-        """A code is required whenever any user has one; every code belongs to a user.
-
-        Without a loaded store the answer is "required", so checks fail closed.
-        """
-        store = getattr(self, "store", None)
-        return store is None or store.has_code_users()
+        """A code is always required (B-1). With no code users, every check is refused."""
+        return True
 
     def validate_code(self, code: str | None) -> bool:
         """Validate code against the users in the store (bcrypt).
@@ -742,8 +734,6 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         Failed checks are counted by code_limiter. While it is locked out,
         every check is refused without being evaluated.
         """
-        if not self._code_required():
-            return True
         if not code:
             return False
         if not self.code_limiter.allow_attempt():
@@ -904,19 +894,12 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         code: str | None = None,
         skip_delay: bool = False,
         auto: bool = False,
-        force: bool = False,
     ) -> bool:
         """Arm in away mode.
 
-        force=True skips the open-sensor check (used by push FORCE_ARM).
         auto=True respects fake_presence block.
         """
-        _LOGGER.info(
-            "Arming alarm (away, skip_delay=%s, auto=%s, force=%s)",
-            skip_delay,
-            auto,
-            force,
-        )
+        _LOGGER.info("Arming alarm (away, skip_delay=%s, auto=%s)", skip_delay, auto)
         if auto and self.fake_presence:
             _LOGGER.info("Auto arm blocked — Fake Presence active")
             return False
@@ -933,7 +916,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="away"
         )
 
-        if not force and self.zone_manager.check_for_open_sensors(
+        if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="away"
         ):
             open_list = self.zone_manager.get_all_open_sensors()
@@ -953,8 +936,8 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by = self.identify_user(code)
             self._armed_by_id = self.identify_user_id(code)
-            # v1.4.3: Record bypass list (force=True will have empty bypassed)
-            self._bypassed_sensors = list(bypassed) if not force else []
+            # v1.4.3: Record the bypass list for attribute exposure
+            self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_away()
         else:
             # v1.4.3: state machine refused (e.g. already armed)
@@ -969,10 +952,10 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         return success
 
     async def async_arm_home(
-        self, code: str | None = None, skip_delay: bool = False, force: bool = False
+        self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in home mode."""
-        _LOGGER.info("Arming alarm (home, skip_delay=%s, force=%s)", skip_delay, force)
+        _LOGGER.info("Arming alarm (home, skip_delay=%s)", skip_delay)
         all_sensors = [
             s
             for z in self.zone_manager.zones.values()
@@ -983,7 +966,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="home"
         )
 
-        if not force and self.zone_manager.check_for_open_sensors(
+        if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="home"
         ):
             open_list = self.zone_manager.get_all_open_sensors()
@@ -1001,7 +984,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by = self.identify_user(code)
             self._armed_by_id = self.identify_user_id(code)
-            self._bypassed_sensors = list(bypassed) if not force else []
+            self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_home()
         else:
             self.hass.bus.async_fire(
@@ -1015,10 +998,10 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         return success
 
     async def async_arm_night(
-        self, code: str | None = None, skip_delay: bool = False, force: bool = False
+        self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in night mode."""
-        _LOGGER.info("Arming alarm (night, skip_delay=%s, force=%s)", skip_delay, force)
+        _LOGGER.info("Arming alarm (night, skip_delay=%s)", skip_delay)
         all_sensors = [
             s
             for z in self.zone_manager.zones.values()
@@ -1029,7 +1012,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="night"
         )
 
-        if not force and self.zone_manager.check_for_open_sensors(
+        if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="night"
         ):
             open_list = self.zone_manager.get_all_open_sensors()
@@ -1047,7 +1030,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by = self.identify_user(code)
             self._armed_by_id = self.identify_user_id(code)
-            self._bypassed_sensors = list(bypassed) if not force else []
+            self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_night()
         else:
             self.hass.bus.async_fire(
@@ -1061,12 +1044,10 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         return success
 
     async def async_arm_vacation(
-        self, code: str | None = None, skip_delay: bool = False, force: bool = False
+        self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in vacation mode."""
-        _LOGGER.info(
-            "Arming alarm (vacation, skip_delay=%s, force=%s)", skip_delay, force
-        )
+        _LOGGER.info("Arming alarm (vacation, skip_delay=%s)", skip_delay)
         all_sensors = [
             s
             for z in self.zone_manager.zones.values()
@@ -1077,7 +1058,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="vacation"
         )
 
-        if not force and self.zone_manager.check_for_open_sensors(
+        if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="vacation"
         ):
             open_list = self.zone_manager.get_all_open_sensors()
@@ -1095,7 +1076,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by = self.identify_user(code)
             self._armed_by_id = self.identify_user_id(code)
-            self._bypassed_sensors = list(bypassed) if not force else []
+            self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_away()
         else:
             self.hass.bus.async_fire(
@@ -1109,12 +1090,10 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         return success
 
     async def async_arm_home_alone(
-        self, code: str | None = None, skip_delay: bool = False, force: bool = False
+        self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in home alone mode (cameras on, motion visual-only, door sensors notify)."""
-        _LOGGER.info(
-            "Arming alarm (home_alone, skip_delay=%s, force=%s)", skip_delay, force
-        )
+        _LOGGER.info("Arming alarm (home_alone, skip_delay=%s)", skip_delay)
         all_sensors = [
             s
             for z in self.zone_manager.zones.values()
@@ -1125,7 +1104,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="home_alone"
         )
 
-        if not force and self.zone_manager.check_for_open_sensors(
+        if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="home_alone"
         ):
             open_list = self.zone_manager.get_all_open_sensors()
@@ -1143,7 +1122,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by = self.identify_user(code)
             self._armed_by_id = self.identify_user_id(code)
-            self._bypassed_sensors = list(bypassed) if not force else []
+            self._bypassed_sensors = list(bypassed)
             # Activate cameras on arm — same as away mode
             await self._execute_modules_arm_away()
         else:

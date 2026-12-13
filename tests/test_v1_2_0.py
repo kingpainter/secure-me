@@ -146,7 +146,7 @@ class TestBcryptHashing:
         assert result is None
 
     def test_authenticate_user_plaintext_fallback(self):
-        """Legacy users without code_hashed=True use plaintext comparison."""
+        """B-7: an unhashed legacy code is refused; async_load hashes it first."""
         mock_hass = MagicMock()
         store = SecureMeStore(mock_hass)
         store._data = store._default_data()
@@ -158,7 +158,7 @@ class TestBcryptHashing:
         }
 
         result = store.authenticate_user("oldplaintext")
-        assert result is not None
+        assert result is None
 
     def test_authenticate_user_by_id(self):
         mock_hass = MagicMock()

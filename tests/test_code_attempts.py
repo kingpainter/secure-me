@@ -134,11 +134,12 @@ def test_empty_code_is_not_counted():
     coord.store.authenticate_user.assert_not_called()
 
 
-def test_no_code_users_skips_limiter_entirely():
+def test_no_code_users_refuses_every_check():
+    """B-1: a code is always required, so with no code users every check is refused."""
     coord = _make_coordinator(code="")
     for _ in range(10):
-        assert coord.validate_code("anything") is True
-    assert coord.code_limiter.allow_attempt()
+        assert coord.validate_code("anything") is False
+    assert coord.validate_code(None) is False
 
 
 # ── async_disarm: lockout vs. trusted tags ──────────────────────────────────
