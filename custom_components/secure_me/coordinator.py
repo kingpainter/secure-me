@@ -1060,7 +1060,8 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by, self._armed_by_id = await self.identify(code)
             self._bypassed_sensors = list(bypassed)
-            await self._execute_modules_arm_away()
+            # B-14: pass the real mode so mode-specific TTS messages fire.
+            await self._execute_modules_arm("vacation")
         else:
             self.hass.bus.async_fire(
                 EVENT_ALARM_COMMAND_REJECTED,
@@ -1105,8 +1106,8 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if success:
             self._armed_by, self._armed_by_id = await self.identify(code)
             self._bypassed_sensors = list(bypassed)
-            # Activate cameras on arm — same as away mode
-            await self._execute_modules_arm_away()
+            # B-14: modules get the real mode. Cameras still activate on arm.
+            await self._execute_modules_arm("home_alone")
         else:
             self.hass.bus.async_fire(
                 EVENT_ALARM_COMMAND_REJECTED,
@@ -1254,6 +1255,10 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
     async def _execute_modules_arm_away(self) -> None:
         await self.module_dispatcher.execute_arm_away()
+
+    async def _execute_modules_arm(self, mode: str) -> None:
+        """B-14: arm modules with their own mode label (vacation, home_alone)."""
+        await self.module_dispatcher.execute_arm(mode)
 
     async def _execute_modules_arm_home(self) -> None:
         await self.module_dispatcher.execute_arm_home()

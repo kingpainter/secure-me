@@ -309,6 +309,9 @@ const toFloat = (v) => parseFloat(v) || 0;
 // data-camera-id -> cameraId (dataset key for a data-* attribute)
 const datasetKey = (attr) => attr.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
+// F-13: escape names from Home Assistant or users before they go into innerHTML.
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 // Shared spec for the list-style module dialogs (camera, lock, siren).
 // Only data lives here; rendering and listeners are generic (F-38).
 const MODULE_LIST_SPECS = {
@@ -1285,7 +1288,7 @@ class SecureMePanelCore extends HTMLElement {
     const renderSensorRow = (s) => `
       <div class="sm-list-row ${s.enabled ? "" : "disabled"}">
         <div class="sm-list-row-top">
-          <span class="sm-list-row-name">${s.name}</span>
+          <span class="sm-list-row-name">${esc(s.name)}</span>
           <span class="badge ${s.sensor_type}" style="flex-shrink:0">${typeLabels[s.sensor_type] || s.sensor_type}</span>
           ${!s.enabled ? `<button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;color:var(--sm-danger);flex-shrink:0"
                   data-hide-sensor="${s.entity_id}" title="Skjul denne sensor">${icon("trash")}</button>` : ''}
@@ -1328,7 +1331,7 @@ class SecureMePanelCore extends HTMLElement {
     const renderEnvRow = (s) => `
       <div style="display:flex;flex-direction:column;gap:4px;
                   padding:10px 16px;border-bottom:1px solid var(--sm-border)">
-        <div style="font-size:14px;font-weight:500">${s.name}</div>
+        <div style="font-size:14px;font-weight:500">${esc(s.name)}</div>
         <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace;
                     overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.entity_id}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:2px">
@@ -1345,7 +1348,7 @@ class SecureMePanelCore extends HTMLElement {
       <div style="display:grid;grid-template-columns:1fr auto auto;align-items:center;
                   padding:8px 16px;border-bottom:1px solid var(--sm-border);opacity:0.65">
         <div>
-          <div style="font-size:13px;font-weight:400;color:var(--sm-text-secondary)">${s.name}</div>
+          <div style="font-size:13px;font-weight:400;color:var(--sm-text-secondary)">${esc(s.name)}</div>
           <div style="font-size:10px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace">${s.entity_id}</div>
         </div>
         <span class="badge" style="background:rgba(255,255,255,0.06);color:var(--sm-text-tertiary)">Automatisk skjult</span>
@@ -1379,7 +1382,7 @@ class SecureMePanelCore extends HTMLElement {
             </div>
             ${!this._envExpanded ? `
               <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;padding-left:22px">
-                ${envSensors.map(s => `<span style="font-size:11px;color:var(--sm-text-secondary);background:rgba(255,59,48,0.10);border:1px solid rgba(255,59,48,0.18);border-radius:4px;padding:1px 6px">${s.name}</span>`).join("")}
+                ${envSensors.map(s => `<span style="font-size:11px;color:var(--sm-text-secondary);background:rgba(255,59,48,0.10);border:1px solid rgba(255,59,48,0.18);border-radius:4px;padding:1px 6px">${esc(s.name)}</span>`).join("")}
               </div>
             ` : `
               <span style="font-size:11px;color:var(--sm-text-secondary);padding-left:2px">Notifikationer kan ikke deaktiveres</span>
@@ -1465,7 +1468,7 @@ class SecureMePanelCore extends HTMLElement {
                opacity:${z.enabled ? 1 : 0.5}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
               <div>
-                <div style="font-size:15px;font-weight:600">${z.name || id}</div>
+                <div style="font-size:15px;font-weight:600">${esc(z.name || id)}</div>
                 <span class="badge ${z.type}">${typeLabels[z.type] || z.type}</span>
               </div>
               <div style="display:flex;gap:8px;align-items:center">
@@ -1520,7 +1523,7 @@ class SecureMePanelCore extends HTMLElement {
 
         '<div class="form-group">' +
           '<label class="form-label">Zonenavn</label>' +
-          '<input type="text" class="form-input" id="zone-name" placeholder="f.eks. Entredør, Stue" value="' + (temp.name || '') + '">' +
+          '<input type="text" class="form-input" id="zone-name" placeholder="f.eks. Entredør, Stue" value="' + esc(temp.name || '') + '">' +
         '</div>' +
 
         '<div class="form-group">' +
@@ -1837,11 +1840,11 @@ class SecureMePanelCore extends HTMLElement {
             <div style="display:flex;align-items:center;gap:12px">
               <div class="user-avatar" style="background:${u.admin ? "var(--sm-accent-dim)" : "var(--sm-blue-dim)"};
                    color:${u.admin ? "var(--sm-accent)" : "var(--sm-blue)"}">
-                ${(u.name || "?")[0].toUpperCase()}
+                ${esc((u.name || "?")[0].toUpperCase())}
               </div>
               <div>
                 <div style="font-size:14px;font-weight:600">
-                  ${u.name || id}
+                  ${esc(u.name || id)}
                   ${u.admin ? '<span class="badge accent" style="margin-left:8px">Admin</span>' : ""}
                 </div>
                 <div style="font-size:12px;color:var(--sm-text-secondary)">
@@ -1887,7 +1890,7 @@ class SecureMePanelCore extends HTMLElement {
             <div style="display:flex;align-items:center;gap:10px">
               <span style="color:var(--sm-purple);font-size:16px">${icon("nfc")}</span>
               <div style="flex:1;min-width:0">
-                <div style="font-size:13px;font-weight:600;color:var(--sm-text)">${tag.name || "Unavngivet tag"}</div>
+                <div style="font-size:13px;font-weight:600;color:var(--sm-text)">${esc(tag.name || "Unavngivet tag")}</div>
                 <div style="font-size:11px;color:var(--sm-text-secondary);font-family:'DM Mono',monospace;margin-top:2px;word-break:break-all">${tagId}</div>
               </div>
               <div style="text-align:right">
@@ -1953,7 +1956,7 @@ class SecureMePanelCore extends HTMLElement {
         // Name
         '<div class="form-group">' +
           '<label class="form-label">Brugernavn</label>' +
-          '<input type="text" class="form-input" id="user-name" placeholder="f.eks. Flemming, Lucas" value="' + (temp.name || '') + '">' +
+          '<input type="text" class="form-input" id="user-name" placeholder="f.eks. Flemming, Lucas" value="' + esc(temp.name || '') + '">' +
         '</div>' +
 
         // Code
@@ -2556,7 +2559,7 @@ class SecureMePanelCore extends HTMLElement {
           const notifCardInner = (id, n, buttons) => `
             <div class="sm-card" style="padding:12px 14px;display:flex;align-items:center;gap:8px">
               <div style="flex:1;min-width:0">
-                <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n.name || 'Notifikation'}</div>
+                <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n.name || 'Notifikation')}</div>
                 <div style="display:flex;gap:4px;margin-top:3px;flex-wrap:wrap">
                   ${(n.channels||['push']).includes('push') ? '<span class="badge" style="background:var(--sm-blue-dim);color:var(--sm-blue);font-size:10px;padding:1px 5px">Push</span>' : ''}
                   ${(n.channels||[]).includes('tts') ? '<span class="badge" style="background:var(--sm-purple-dim);color:var(--sm-purple);font-size:10px;padding:1px 5px">TTS</span>' : ''}
@@ -2605,7 +2608,7 @@ class SecureMePanelCore extends HTMLElement {
           <div class="sm-card" style="padding:16px;opacity:${a.enabled ? 1 : 0.5}">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <div>
-                <div style="font-size:14px;font-weight:600">${a.name || "Automatisering"}</div>
+                <div style="font-size:14px;font-weight:600">${esc(a.name || "Automatisering")}</div>
                 <div style="font-size:12px;color:var(--sm-text-secondary);margin-top:4px">
                   Udløser: <span class="badge entry">${a.trigger || "?"}</span>
                 </div>
@@ -3253,7 +3256,7 @@ class SecureMePanelCore extends HTMLElement {
         <div class="sm-card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;opacity:${s.enabled !== false ? 1 : 0.5}">
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-size:13px;font-weight:600">${s.name || 'Planlagt test'}</span>
+              <span style="font-size:13px;font-weight:600">${esc(s.name || 'Planlagt test')}</span>
               <span class="badge" style="background:var(--sm-blue-dim);color:var(--sm-blue);font-size:10px">${testLabel}</span>
               ${s.notify_on_fail !== false ? '<span class="badge" style="background:var(--sm-warning-dim);color:var(--sm-warning);font-size:10px">Giv besked ved fejl</span>' : ''}
               ${s.enabled === false ? '<span class="badge" style="opacity:0.5;font-size:10px">Deaktiveret</span>' : ''}
@@ -3303,7 +3306,7 @@ class SecureMePanelCore extends HTMLElement {
           <div class="form-group">
             <label class="form-label">Navn</label>
             <input type="text" class="form-input" id="sched-name"
-              placeholder="f.eks. Ugentligt søndagstjek" value="${t.name || ''}">
+              placeholder="f.eks. Ugentligt søndagstjek" value="${esc(t.name || '')}">
           </div>
 
           <div class="form-group">
@@ -3626,7 +3629,7 @@ class SecureMePanelCore extends HTMLElement {
         <div class="sensor-status-dot ${s.online ? 'online' : 'offline'}"></div>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:500;white-space:nowrap;
-               overflow:hidden;text-overflow:ellipsis">${s.name}</div>
+               overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</div>
           <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace">${s.entity_id}</div>
         </div>
         <span class="badge ${s.sensor_type}">${s.sensor_type}</span>
@@ -4109,7 +4112,7 @@ class SecureMePanelCore extends HTMLElement {
               .filter(s => s.entity_id.includes('poe') || s.entity_id.includes('port'))
               .map(s => `
                 <option value="${s.entity_id}" ${s.entity_id === camera.poe_port ? 'selected' : ''}>
-                  ${s.name} (${s.entity_id})
+                  ${esc(s.name)} (${s.entity_id})
                 </option>
               `).join('')}
           </select>
@@ -4195,7 +4198,7 @@ class SecureMePanelCore extends HTMLElement {
             ${domainGroups.map(group => group.entities.length === 0 ? '' : `
               <optgroup label="${group.label}">
                 ${group.entities.map(e => `
-                  <option value="${e.entity_id}" ${e.entity_id === siren.entity_id ? 'selected' : ''}>${e.name} (${e.entity_id})</option>
+                  <option value="${e.entity_id}" ${e.entity_id === siren.entity_id ? 'selected' : ''}>${esc(e.name)} (${e.entity_id})</option>
                 `).join('')}
               </optgroup>
             `).join('')}
@@ -4261,7 +4264,7 @@ class SecureMePanelCore extends HTMLElement {
               </div>
               <select data-lock-id="${lock.id}" data-field="entity_id" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
                 <option value="">-- Vælg entitet --</option>
-                ${filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === lock.entity_id ? 'selected' : ''}>${e.name} (${e.entity_id})</option>`).join('')}
+                ${filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === lock.entity_id ? 'selected' : ''}>${esc(e.name)} (${e.entity_id})</option>`).join('')}
                 ${!filtered.find(e => e.entity_id === lock.entity_id) && lock.entity_id ? `<option value="${lock.entity_id}" selected>${lock.entity_id}</option>` : ''}
               </select>
             </div>
@@ -4340,7 +4343,7 @@ class SecureMePanelCore extends HTMLElement {
     const rows = available.slice(0, 80).map(e =>
       `<label data-lp-row style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;cursor:pointer;font-size:12px;color:var(--sm-text);">
         <input type="checkbox" data-lp-cb data-entity="${e.entity_id}" style="width:14px;height:14px;cursor:pointer;accent-color:${accentColor};">
-        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.name}</span>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name)}</span>
         <span style="font-size:10px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace;flex-shrink:0">${e.entity_id.split('.')[1]}</span>
       </label>`
     ).join('');
@@ -4572,7 +4575,7 @@ class SecureMePanelCore extends HTMLElement {
           <div class="form-group">
             <label class="form-label">Navn</label>
             <input type="text" class="form-input" id="notif-name"
-                   placeholder="f.eks. Push ved tilkobling Borte" value="${tc.name || ''}">
+                   placeholder="f.eks. Push ved tilkobling Borte" value="${esc(tc.name || '')}">
           </div>
 
           <div class="form-group">
@@ -4735,7 +4738,7 @@ class SecureMePanelCore extends HTMLElement {
     const addSelect = dialogMount.querySelector('#tts-add-select');
     if (addSelect) {
       addSelect.innerHTML = '<option value="">-- Tilføj højtaler --</option>' +
-        unselected.map(e => `<option value="${e.entity_id}">${e.name} (${e.entity_id})</option>`).join('');
+        unselected.map(e => `<option value="${e.entity_id}">${esc(e.name)} (${e.entity_id})</option>`).join('');
     }
   }
 
@@ -4924,7 +4927,7 @@ class SecureMePanelCore extends HTMLElement {
               <label class="form-label" style="margin:0">Højtalerprofiler</label>
               <select class="form-select" id="sp-add-select" style="max-width:220px;font-size:12px">
                 <option value="">-- Tilføj højtaler --</option>
-                ${unselected.map(e => `<option value="${e.entity_id}">${e.name}</option>`).join('')}
+                ${unselected.map(e => `<option value="${e.entity_id}">${esc(e.name)}</option>`).join('')}
               </select>
             </div>
 
@@ -4939,7 +4942,7 @@ class SecureMePanelCore extends HTMLElement {
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                       <div>
                         <input type="text" class="form-input" style="font-size:13px;font-weight:500;width:180px"
-                               placeholder="Profilnavn" value="${p.name||''}"
+                               placeholder="Profilnavn" value="${esc(p.name||'')}"
                                data-sp-eid="${p.entity_id}" data-sp-field="name">
                         <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:2px">${p.entity_id}</div>
                       </div>
@@ -4980,7 +4983,7 @@ class SecureMePanelCore extends HTMLElement {
                   return `<div style="border:1px solid var(--sm-border);border-radius:8px;padding:12px;margin-bottom:8px;background:rgba(255,255,255,0.03)">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
                       <input type="text" class="form-input" style="flex:1;margin-right:8px;font-size:13px"
-                             placeholder="Beskednavn" value="${msg.name||''}"
+                             placeholder="Beskednavn" value="${esc(msg.name||'')}"
                              data-tts-msg-id="${msg.id}" data-tts-msg-field="name">
                       <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-right:8px;cursor:pointer">
                         <span class="sm-toggle ${msg.enabled?'on':''}" data-tts-msg-toggle="${msg.id}" style="width:32px;height:18px">
@@ -5239,7 +5242,7 @@ class SecureMePanelCore extends HTMLElement {
           : domainEntities;
         const currentVal = sel.value;
         sel.innerHTML = '<option value="">-- Vælg entitet --</option>' +
-          filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === currentVal ? 'selected' : ''}>${e.name} (${e.entity_id})</option>`).join('') +
+          filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === currentVal ? 'selected' : ''}>${esc(e.name)} (${e.entity_id})</option>`).join('') +
           (!filtered.find(e => e.entity_id === currentVal) && currentVal ? `<option value="${currentVal}" selected>${currentVal}</option>` : '');
       });
     });
@@ -5673,7 +5676,7 @@ class SecureMePanelCore extends HTMLElement {
         nfcList.innerHTML = userTags.map(([tagId, cfg]) => `
           <div class="nfc-tag" style="padding:10px;display:flex;justify-content:space-between;align-items:center">
             <div>
-              <div style="font-weight:500;color:var(--sm-text)">${cfg.name || tagId}</div>
+              <div style="font-weight:500;color:var(--sm-text)">${esc(cfg.name || tagId)}</div>
               <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono';margin-top:4px">${tagId}</div>
               <div style="font-size:11px;color:var(--sm-accent);margin-top:2px">${cfg.action === 'disarm' ? 'Disarm' : 'Arm Away'}</div>
             </div>
