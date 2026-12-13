@@ -1,6 +1,16 @@
 # Secure Me — Development Status
 
-## Current version: 2.2.0 (release date 2026-10-24 as recorded in README and API.md; not checked against git tags)
+## Current version: 2.5.1 (2026-12-13)
+
+Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
+
+---
+
+## What is in 2.5.1 (2026-12-13)
+
+Security and quality audit. Full list in CHANGELOG.md.
+
+Not yet verified in a live Home Assistant instance: NFC code entry, push-button refusal, Home Assistant account linking, and the browser test of the panel.
 
 ---
 
@@ -61,6 +71,8 @@
 ---
 
 ## What is in 2.0.0 (2026-09-21)
+
+> The `engine/` package described below was removed in 2.5.1 because it duplicated `auto_actions.py`.
 
 ### Major Architecture Refactoring (v2.0 Initiative)
 Complete redesign of core logic to separate concerns using pure state machines.
@@ -214,10 +226,9 @@ Three independent engines extracted from monolithic coordinator:
 
 ---
 
-## Test Suite Status (v2.2.0)
+## Test Suite Status (v2.5.1)
 
-- 41 test files under `tests/` (counted by directory listing)
-- Test counts and coverage were not re-verified locally. CI is authoritative
+- 849 tests pass in the local 2.5.1 check (pytest, mypy strict, ruff). CI is authoritative
 - GitHub Actions: HACS validation and Hassfest compliance (from earlier notes; not re-verified)
 - Zero linting violations (Ruff) from earlier notes; not re-verified in this pass
 
@@ -236,15 +247,15 @@ The per-category test table that used to be here was not based on a count and ha
 ## Ready to commit?
 
 ### Current Status
-- Open code issues (not fixed): stale-tracker grace handling in `auto_actions._all_persons_away()`; `requires_pin` not declared in the websocket schema for NFC register/import
+- Open code issues: none from the 2.2.0 list. Both items were fixed in 2.3.0 (see CHANGELOG)
 - Test suite, CI, linting and type-hint claims from earlier notes were not re-verified in this pass
 
 ### Documentation Status
-- README.md — updated to v2.2.0 in this pass
-- API.md — updated to v2.2.0 in this pass
-- ARCHITECTURE.md — updated in this pass; NFC section rewritten to match the code
-- STATUS.md — updated in this pass
-- CHANGELOG.md — not re-checked in this pass
+- README.md — updated to v2.5.1 (2026-12-13)
+- API.md — updated to v2.5.1 (2026-12-13): `force` removed, NFC PIN default
+- ARCHITECTURE.md — updated to v2.5.1 (2026-12-13)
+- STATUS.md — updated to v2.5.1 (2026-12-13)
+- CHANGELOG.md — 2.5.1 entry added (2026-12-13)
 
 ### Next Steps (Optional)
 1. Update `quality_scale.yaml` (stale test counts, HA version, doc sizes). Two copies exist (root and `custom_components/secure_me/`); decide which is canonical
@@ -257,6 +268,9 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 2.5.1 | 2026-12-13 | Security and quality audit: code and admin checks, NFC PIN default, `force` removed, `engine/` removed |
+| 2.3.1, 2.4.0, 2.5.0 | — | No separate notes (commits contain only version bumps) |
+| 2.3.0 | 2026-11-16 | Admin required for `skip_delay` and read-only websocket commands |
 | 2.2.0 | 2026-10-24 | Per-tag PIN enforced in backend, code lockout, NFC endpoints documented |
 | 2.1.0 | 2026-10-03 | NFC tag integration (first release) |
 | 2.0.1 | 2026-09-30 | Ruff linting, Python 3.13 |

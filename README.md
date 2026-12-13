@@ -2,14 +2,14 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![HA Version](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-blue)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-2.2.0-green)](https://github.com/kingpainter/secure-me/releases)
+[![Version](https://img.shields.io/badge/version-2.5.1-green)](https://github.com/kingpainter/secure-me/releases)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-400%2B-brightgreen)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-blue)](https://www.python.org/)
 
 A comprehensive alarm system integration for Home Assistant with multi-zone support, 6 smart modules, NFC tag authentication, an interactive floorplan, advanced automation engine, and a modern configuration panel.
 
-**Version 2.2.0** adds NFC tag integration for PIN-less authentication. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
+**Version 2.5.1** is the current release. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
 
 ---
 
@@ -70,7 +70,7 @@ A comprehensive alarm system integration for Home Assistant with multi-zone supp
 - Initial-presence check on startup: if house already empty at boot, start timers immediately
 - Recheck-on-disarm option: if users still away after disarm, restart the automation cycle
 - A single summary notification sent once all scheduled actions have settled
-- Runtime logic lives in `auto_actions.py`. The offline-testable engine copy is in `engine/`
+- Runtime logic lives in `auto_actions.py` (the separate `engine/` copy was removed in 2.5.1)
 
 **Notification Engine (v2.0+)**
 - User preference management: quiet hours, notification channels
@@ -112,7 +112,7 @@ Secure Me uses a **layered engine architecture** for testability and maintainabi
 
 1. **Home Assistant Core** — Event bus, service registry, entity management
 2. **Coordinator** — Orchestration layer bridging HA to the rest of the integration
-3. **Auto Actions** — `AutoActionsManager` in `auto_actions.py` runs presence-based actions at runtime. `engine/` holds `BaseEngine` (base class for it), `FloorplanEngine`, `NotificationEngine` and a standalone `AutoActionsEngine` that can be tested without HA
+3. **Auto Actions** — `AutoActionsManager` in `auto_actions.py` runs presence-based actions at runtime. Offline tests use fakes in `tests/`; the old `engine/` package was removed in 2.5.1
 4. **Infrastructure** — StateMachine, ZoneManager, Store v2, `ModuleDispatcher` (in `module_dispatch.py`)
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed documentation and [test files](tests/) for offline engine testing patterns.
@@ -420,7 +420,7 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 3. Hold your device near the NFC tag for 30 seconds
 4. A notification should appear confirming registration
 5. Check HA logs for any `tag_scanned` event errors
-6. If a tag with a PIN is accepted without asking for one, check the tag's `requires_pin` flag in the Users tab. In v2.2.0 this field is read by the backend without being declared in the websocket schema, so verify it after registering a tag
+6. If a tag with a PIN is accepted without asking for one, check the tag's `requires_pin` flag in the Users tab. The field is declared in the websocket schema since 2.3.0. Since 2.5.1 a tag without the field needs a PIN (fail-closed); a PIN-less tag must have `requires_pin` set to `false` explicitly
 
 ---
 
@@ -429,6 +429,8 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 Key versions:
+- **v2.5.1** (2026-12-13): Security audit fixes (admin and code checks, NFC PIN default), frontend and backend stability fixes, cleanup of unused code. See CHANGELOG for the full list; versions 2.3.1, 2.4.0 and 2.5.0 have no separate entries
+- **v2.3.0**: Admin required for skip_delay and read-only websocket commands
 - **v2.2.0** (2026-10-24): Per-tag PIN enforced in the backend, code lockout after repeated wrong codes, NFC endpoints documented
 - **v2.1.0** (2026-10-03): NFC tag integration (registration, `tag_scanned` handling)
 - **v2.0.1** (2026-09-30): Ruff linting compliance, Python 3.13 compatibility
@@ -441,7 +443,7 @@ Key versions:
 MIT License — see [LICENSE](LICENSE) for details.
 
 **Developer:** KingPainter
-**Version:** 2.2.0
+**Version:** 2.5.1
 **Repository:** [github.com/kingpainter/secure-me](https://github.com/kingpainter/secure-me)
 **Python:** 3.13+
 **Tests:** 41 test files (CI is authoritative for count and coverage)

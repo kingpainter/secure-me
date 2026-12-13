@@ -1,9 +1,9 @@
 # Secure Me — Alarm Control API Contract
 
-> **Version:** 2.2.0
+> **Version:** 2.5.1
 > **Formål:** Formel, versioneret beskrivelse af hvordan eksterne forbrugere
 > (Lovelace-kort, automations, scripts) skal styre og aflæse Secure Me's
-> alarm-entitet. Opdateret i v2.2.0 med NFC tag-understøttelse og service-dokumentation.
+> alarm-entitet. Opdateret i v2.5.1: `force` er fjernet fra arm-services, og arm kræver altid en gyldig kode. NFC-tags kræver PIN som standard.
 >
 > Dette dokument beskriver:
 > 1. `alarm_control_panel`-entiteten og arm/disarm-veje
@@ -77,7 +77,7 @@ ingen anden ledig plads at låne. Derfor:
 **Alle arm-services accepterer disse valgfri parametre:**
 - `code` (string): PIN-kode til arm. Valideres via bcrypt ThreadPoolExecutor.
 - `skip_delay` (boolean): Hop exit-delay over (default: false)
-- `force` (boolean): Arm selv hvis sensorer er åbne (default: false)
+- `force`: Fjernet i v2.5.1. Arm-services accepterer ikke længere `force`, og arm kræver altid en gyldig `code`.
 
 **Anbefaling:**
 - Automations/scripts uden for panel-konteksten bør bruge `secure_me.*`-services,
@@ -103,11 +103,11 @@ Alle disse services er tilgængelige i automations/scripts via
 
 | Service | Parameters | Beskrivelse |
 |---------|------------|-------------|
-| `arm_away` | `code`, `skip_delay`, `force` | Arm i away-mode (alle zoner aktive) |
-| `arm_home` | `code`, `skip_delay`, `force` | Arm i home-mode (perimeter kun) |
-| `arm_night` | `code`, `skip_delay`, `force` | Arm i night-mode |
-| `arm_vacation` | `code`, `skip_delay`, `force` | Arm i vacation-mode |
-| `arm_home_alone` | `code`, `skip_delay`, `force` | Arm i Home Alone-mode |
+| `arm_away` | `code`, `skip_delay` | Arm i away-mode (alle zoner aktive) |
+| `arm_home` | `code`, `skip_delay` | Arm i home-mode (perimeter kun) |
+| `arm_night` | `code`, `skip_delay` | Arm i night-mode |
+| `arm_vacation` | `code`, `skip_delay` | Arm i vacation-mode |
+| `arm_home_alone` | `code`, `skip_delay` | Arm i Home Alone-mode |
 | `disarm` | `code` (required) | Disarm alarmen |
 | `trigger` | `source` (optional) | Udløs alarm manuelt |
 | `run_test` | `test_type` (quick/standard/full) | Kør systemtest |
@@ -189,7 +189,7 @@ Kræver admin. Returnerer alle tags, ikke kun den aktuelle brugers.
 ```
 
 - `tag_id`, `user_id`, `action` (`disarm` eller `arm_away`) og `name` er påkrævet.
-- `requires_pin` er valgfri (standard `false`). Se bemærkningen om schema nedenfor.
+- `requires_pin` er valgfri. Standarden er `true` (PIN kræves) siden v2.5.1. Sæt `false` for et PIN-frit tag. Se bemærkningen om schema nedenfor.
 
 **Response:**
 ```json
@@ -249,7 +249,7 @@ For tags med `requires_pin: true` skal PIN'en leveres i eventets `code`-felt. Et
 
 Tags uden PIN virker dermed uden kode, også når en global kode er sat op. Det er bevidst: tagget er legitimationen.
 
-> **Bemærk:** I v2.2.0 læser koden `requires_pin` i `register_nfc_tag` og `import_nfc_tag` uden at feltet står i schemaet. Verificér, at PIN-kravet faktisk gemmes, efter du registrerer et tag.
+> **Bemærk:** Siden v2.3.0 er `requires_pin` deklareret i schemaet for `register_nfc_tag` og `import_nfc_tag`. Siden v2.5.1 er standarden `true`. Verificér stadig, at PIN-kravet er gemt, efter du registrerer et tag.
 
 ```yaml
 # Ingen automation nødvendig for registrerede tags (se ovenfor).
@@ -293,6 +293,7 @@ blev introduceret.
 
 | Version | Dato | Vigtigste ændringer |
 |---------|------|---------------------|
+| 2.5.1 | 2026-12-13 | Admin- og kodekrav for arm, trigger og tests. NFC-tags kræver PIN som standard. `force` fjernet fra arm-services. v1 Fake Presence-kommandoen fjernet. Ingen separate noter for 2.3.1, 2.4.0 og 2.5.0. |
 | 2.3.0 | 2026-11-16 | `skip_delay` og alle `get_*`-websocket-kommandoer kræver admin. Remote PIN med global kode dokumenteret (kræver stadig `code`). |
 | 2.2.0 | 2026-10-24 | NFC per-tag PIN håndhævet i backend (`requires_pin`), kode-lockout, `secure_me_tag_scanned` med PIN-felter. NFC-endpoints og events dokumenteret i denne version. |
 | 2.1.0 | 2026-10-03 | Tilføjet NFC tag integration (endpoints, `secure_me_tag_scanned`-listener) |
@@ -325,15 +326,7 @@ automation:
         skip_delay: false
 ```
 
-### Script: Force arm regardless of open sensors
+### Force arm (removed)
 
-```yaml
-script:
-  secure_me_force_arm:
-    sequence:
-      - service: secure_me.arm_away
-        data:
-          code: "1234"
-          force: true
-```
+The `force` argument was removed in v2.5.1. Close the open sensors before arming.
 

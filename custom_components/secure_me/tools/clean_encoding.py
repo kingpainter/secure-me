@@ -1,34 +1,51 @@
-"""Clean corrupted UTF-8 encoding in files."""
+"""Clean corrupted UTF-8 encoding in files.
+
+Only sequences that come from UTF-8 text decoded as cp1252/Latin-1 are
+matched. Danish letters (Æ, Ø, Å, æ, ø, å) are never touched. Before a file
+is changed, the original is kept next to it as ``<file>.bak``. Files that
+need no change are left alone.
+"""
 
 from __future__ import annotations
 
 import re
 import sys
 
+# Mojibake sequences only. "Æ" is deliberately absent: it is a valid Danish
+# letter and was previously removed by mistake.
+REPLACEMENTS: dict[str, str] = {
+    # Corrupted bullets/dots
+    r"[ÃƒâÂ¢€™¬]+": "****",
+    # Other corrupted UTF-8
+    r"Ã[ƒ‚€¬]+": "",
+    r"â€[™˜]+": "",
+}
 
-def clean_file(filepath):
-    """Remove corrupted UTF-8 sequences from file."""
+
+def clean_text(content: str) -> str:
+    """Return ``content`` with the corrupted sequences replaced."""
+    for pattern, replacement in REPLACEMENTS.items():
+        content = re.sub(pattern, replacement, content)
+    return content
+
+
+def clean_file(filepath: str) -> bool:
+    """Clean one file in place. Keep a ``.bak`` copy when it changes."""
     try:
-        with open(filepath, "r", encoding="utf-8", errors="replace") as f:
-            content = f.read()
+        with open(filepath, encoding="utf-8", errors="replace") as f:
+            original = f.read()
 
-        # Replace common corrupted sequences
-        replacements = {
-            # Corrupted bullets/dots
-            r"[ÃƒÆâ€™€¬Â¢]+": "****",
-            # Other corrupted UTF-8
-            r"Ã[ƒÆ‚€¬]+": "",
-            r"â€[™˜]+": "",
-        }
+        cleaned = clean_text(original)
+        if cleaned == original:
+            print(f"- No changes: {filepath}")
+            return True
 
-        for pattern, replacement in replacements.items():
-            content = re.sub(pattern, replacement, content)
-
-        # Write cleaned content
+        with open(filepath + ".bak", "w", encoding="utf-8") as f:
+            f.write(original)
         with open(filepath, "w", encoding="utf-8") as f:
-            f.write(content)
+            f.write(cleaned)
 
-        print(f"✓ Cleaned: {filepath}")
+        print(f"✓ Cleaned: {filepath} (backup: {filepath}.bak)")
         return True
 
     except Exception as e:

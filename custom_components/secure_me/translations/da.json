@@ -104,11 +104,11 @@
   "services": {
     "arm_home_alone": {
       "name": "Tilkob Hjemme Alene",
-      "description": "Tilkobler alarmen i Hjemme Alene-tilstand. Kameraer aktiveres, doersensorer sender beskednotifikationer, bevaegelsessensorer er kun visuelle.",
+      "description": "Tilkobler alarmen i Hjemme Alene-tilstand. Kameraer aktiveres, dørsensorer sender beskednotifikationer, bevægelsessensorer er kun visuelle.",
       "fields": {
         "code": {
           "name": "Kode",
-          "description": "Alarm PIN-kode (hvis kraevet)"
+          "description": "Alarm PIN-kode (hvis krævet)"
         },
         "skip_delay": {
           "name": "Spring Forsinkelse Over",

@@ -1,5 +1,60 @@
 # Secure Me - Changelog
 
+## [2.5.1] - 2026-12-13
+
+This entry covers all changes since 2.3.0 from the security and quality audit of 2026-12-12 and 2026-12-13. Versions 2.3.1, 2.4.0 and 2.5.0 have no separate entries here: their commits only contain version bumps.
+
+Not yet verified in a live Home Assistant instance: the NFC code entry and config entry flow, push-button refusal, Home Assistant account linking, and the browser test of the panel.
+
+### Upgrade notes
+- NFC tags without an explicit `requires_pin` now require a PIN. Set `requires_pin: false` on a tag to keep it PIN-less. Existing tags keep their stored value.
+- Arm and disarm always require a valid code. The `force` argument is removed from arm services, the websocket API and `services.yaml`.
+- Automations that call `secure_me.arm_*` without a code are rejected.
+- `secure_me.trigger` and `secure_me.run_test` require an admin user when called by a user. Calls without a user (automations) are still allowed.
+
+### Security
+- Codes are always required for arm and disarm. An empty global code and missing code owners are rejected.
+- Plaintext codes are hashed when loaded. Plaintext login is removed.
+- Test automations can only call whitelisted services. All actions are checked before they run.
+- Admin checks cover `run_test`, `test_automation`, `enable_module` and `disable_module`. Unknown users are rejected.
+- Remote PIN checks: a LAN address is treated as local. Nabu Casa, `cloud` and unknown addresses still require a PIN.
+- Floorplan saves validate rooms and openings and reject malformed data with `invalid_format`.
+- Imported NFC tags belong to the first active admin user.
+
+### Fixed
+- Arm is rejected while the alarm is arming, pending or triggered. The automatic reset after a trigger also applies when it is skipped.
+- Exit-countdown completion runs under the transition lock.
+- Vacation and Home Alone modes use their own mode label, so custom TTS messages for them fire.
+- Quiet hours and scheduled tests use local time.
+- Smoke and water-leak TTS ignores quiet hours.
+- An unavailable sensor during monitoring is logged as an error and does not trigger the alarm.
+- Retries only happen for temporary errors.
+- A lock that cannot lock because a door is open is a warning, not a success.
+- PoE switches are turned on in parallel.
+- Panel: the countdown shows during arming, the Escape key and Enter behave correctly in confirm dialogs, and "saved" is only shown when every part was saved.
+- Panel: the scheduled test save no longer throws, and dialog buttons are bound once per dialog build.
+- Panel: saves are protected by one shared guard that is always released, so an error cannot lock a save button.
+- Panel: the health view refreshes outside the Test tab.
+- Floorplan: rooms without a name are rejected.
+
+### Changed
+- Modules return `False` from arm, disarm and trigger when they are disabled (camera, lights, siren, climate, lock, TTS).
+- The full test reports a `severity` field. A single offline smoke or moisture sensor gives `critical`. The old `overall` values are unchanged.
+- Escape closes the open dialog in every dialog. Confirm dialogs close with Escape and do not confirm with Enter.
+- Translations: English services block added, Danish spelling corrected (`dørsensorer`, `bevægelsessensorer`, `krævet`), and English labels in the camera, siren, lights and climate dialogs are translated to Danish.
+- `tools/clean_encoding.py` no longer touches the Danish letter Æ and keeps a `.bak` copy before it changes a file.
+
+### Removed
+- The `engine/` package (`BaseEngine`), which duplicated `auto_actions.py`.
+- The v1 Fake Presence card on the Sensor tab and its `set_fake_presence` websocket command. Fake Presence v2 on the Special tab remains.
+- 60 unused constants in `const.py`.
+- The unused methods `identify_user()` and `identify_user_id()`.
+
+### Tests
+- The suite grew from 831 to 849 tests. New tests cover severity, floorplan validation, admin gating, the encoding tool, translations and dialog listener binding.
+- Fixed sleeps in the auto-action and state-machine tests are replaced by `wait_until` and `assert_stays` helpers in `tests/conftest.py`.
+
+## [2.3.0] - 2026-11-16
 ## [2.3.0] - 2026-11-16
 ### Security
 - `skip_delay` websocket command requires an admin user. Previously any Home Assistant user could finish arming during exit delay or trigger the alarm during entry delay without a code.

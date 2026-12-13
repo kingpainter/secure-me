@@ -960,6 +960,7 @@ class SecureMePanelCore extends HTMLElement {
         "position:fixed;inset:0;background:rgba(0,0,0,0.6);" +
         "z-index:25000;display:flex;align-items:center;justify-content:center;" +
         "animation:fadeIn 0.15s ease;";
+      overlay.dataset.confirm = "1";
 
       const dialog = document.createElement("div");
       dialog.style.cssText =
@@ -1099,6 +1100,7 @@ class SecureMePanelCore extends HTMLElement {
       }
     }
 
+    this._bindEscapeOnce();
     this._attachTabListeners();
 
     // Restore scroll position
@@ -3750,7 +3752,7 @@ class SecureMePanelCore extends HTMLElement {
 
     // Update button in-place without re-render (which would close the dialog)
     const btn = this.shadowRoot.querySelector("[data-action='quick-test-siren']");
-    if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Tester...'; }
 
     try {
       const result = await this._callWS('quick_test_siren');
@@ -3765,7 +3767,7 @@ class SecureMePanelCore extends HTMLElement {
     }
 
     this._sirenTestRunning = false;
-    if (btn) { btn.disabled = false; btn.innerHTML = icon('siren') + ' Test Sound'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = icon('siren') + ' Test lyd'; }
   }
 
   async _quickTestLights() {
@@ -3774,7 +3776,7 @@ class SecureMePanelCore extends HTMLElement {
 
     // Update button in-place without re-render (which would close the dialog)
     const btn = this.shadowRoot.querySelector("[data-action='quick-test-lights']");
-    if (btn) { btn.disabled = true; btn.textContent = 'Testing...'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Tester...'; }
 
     try {
       const result = await this._callWS('quick_test_lights');
@@ -3789,7 +3791,7 @@ class SecureMePanelCore extends HTMLElement {
     }
 
     this._lightsTestRunning = false;
-    if (btn) { btn.disabled = false; btn.innerHTML = icon('lights') + ' Test Flash'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = icon('lights') + ' Test blink'; }
   }
 
   // ===
@@ -3870,12 +3872,12 @@ class SecureMePanelCore extends HTMLElement {
       poe_port: '',
       recording_mode: 'continuous'
     });
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _removeCameraRow(id) {
     this._tempConfig.cameras = this._tempConfig.cameras.filter(c => c.id !== id);
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _updateCameraField(id, field, value) {
@@ -3885,15 +3887,28 @@ class SecureMePanelCore extends HTMLElement {
     }
   }
 
+  // F-1: one place for the double-submit guard. The flag is always cleared in
+  // `finally`, so an error can no longer leave a save button locked.
+  async _withSaving(flag, fn) {
+    if (this[flag]) return;
+    this[flag] = true;
+    try {
+      await fn();
+    } finally {
+      this[flag] = false;
+    }
+  }
+
   async _saveCameraConfig() {
-    if (this._cameraSaving) return;
+    return this._withSaving('_cameraSaving', () => this._doSaveCameraConfig());
+  }
+
+  async _doSaveCameraConfig() {
     // Validation
     const invalid = this._tempConfig.cameras.filter(c => !c.entity_id);
     if (invalid.length > 0) {
       this._toast('Vælg en kamera-entitet for alle kameraer før du gemmer.', 'warning'); return;
     }
-    this._cameraSaving = true;
-    
     // Build config
     const config = {
       enabled: true,
@@ -3911,15 +3926,35 @@ class SecureMePanelCore extends HTMLElement {
     });
     
     if (result && result.success !== false) {
-      this._cameraSaving = false;
       this._showDialog = null;
       this._tempConfig = null;
       await this._loadData();
       this._toast('Kamerakonfiguration gemt! Aktiv med det samme.', 'success');
     } else {
-      this._cameraSaving = false;
       this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error');
     }
+  }
+
+  // Escape closes the topmost open dialog by clicking its own cancel/close
+  // button, so each dialog keeps its own close logic. Bound once per element.
+  // Skipped while a confirm dialog is open (it handles Escape itself).
+  _bindEscapeOnce() {
+    if (this._escBound) return;
+    this._escBound = true;
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (this.shadowRoot?.querySelector("[data-confirm]")) return;
+      const overlays = this.shadowRoot?.querySelectorAll(".config-dialog-overlay");
+      const top = overlays && overlays[overlays.length - 1];
+      if (!top) return;
+      const closeBtn = top.querySelector("[data-action*='cancel'], [data-action*='close']");
+      if (closeBtn) {
+        closeBtn.click();
+      } else {
+        top.remove();
+        this._showDialog = null;
+      }
+    });
   }
 
   _cancelDialog() {
@@ -3944,7 +3979,7 @@ class SecureMePanelCore extends HTMLElement {
           </div>
           
           <button class="add-item-btn" data-action="add-camera">
-            ${icon("plus")} Add Camera
+            ${icon("plus")} Tilføj kamera
           </button>
           
           <div class="item-list">
@@ -3956,10 +3991,10 @@ class SecureMePanelCore extends HTMLElement {
           
           <div class="dialog-footer">
             <button class="btn-dialog cancel" data-action="cancel-dialog">
-              Cancel
+              Annuller
             </button>
             <button class="btn-dialog save" data-action="save-camera-config">
-              Save Configuration
+              Gem konfiguration
             </button>
           </div>
         </div>
@@ -4075,12 +4110,12 @@ class SecureMePanelCore extends HTMLElement {
 
   _addLockRow() {
     this._tempConfig.locks.push({ id: Date.now(), entity_id: '', lock_on_arm: true, unlock_on_disarm: false, retry_attempts: 3, retry_delay: 5 });
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _removeLockRow(id) {
     this._tempConfig.locks = this._tempConfig.locks.filter(l => l.id !== id);
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _updateLockField(id, field, value) {
@@ -4092,13 +4127,7 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveLockConfig() {
-    if (this._lockSaving) return;
-    this._lockSaving = true;
-    try {
-      await this._doSaveLockConfig();
-    } finally {
-      this._lockSaving = false;
-    }
+    return this._withSaving('_lockSaving', () => this._doSaveLockConfig());
   }
 
   async _doSaveLockConfig() {
@@ -4182,7 +4211,7 @@ class SecureMePanelCore extends HTMLElement {
                 <input type="number" min="0" max="10" data-lock-id="${lock.id}" data-field="retry_attempts" value="${lock.retry_attempts}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Retry delay (sec)</label>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Gentagelsesforsinkelse (sek.)</label>
                 <input type="number" min="0" max="60" data-lock-id="${lock.id}" data-field="retry_delay" value="${lock.retry_delay}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
               </div>
             </div>
@@ -4215,12 +4244,12 @@ class SecureMePanelCore extends HTMLElement {
 
   _addClimateRow() {
     this._tempConfig.thermostats.push({ id: Date.now(), entity_id: '', arm_mode: 'eco', disarm_mode: 'heat', eco_temp: 18, comfort_temp: 22 });
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _removeClimateRow(id) {
     this._tempConfig.thermostats = this._tempConfig.thermostats.filter(t => t.id !== id);
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _updateClimateField(id, field, value) {
@@ -4231,13 +4260,7 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveClimateConfig() {
-    if (this._climateSaving) return;
-    this._climateSaving = true;
-    try {
-      await this._doSaveClimateConfig();
-    } finally {
-      this._climateSaving = false;
-    }
+    return this._withSaving('_climateSaving', () => this._doSaveClimateConfig());
   }
 
   async _doSaveClimateConfig() {
@@ -4376,12 +4399,12 @@ class SecureMePanelCore extends HTMLElement {
       duration: 300,
       volume: 80
     });
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _removeSirenRow(id) {
     this._tempConfig.sirens = this._tempConfig.sirens.filter(s => s.id !== id);
-    this._render();
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
   }
 
   _updateSirenField(id, field, value) {
@@ -4396,13 +4419,7 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveSirenConfig() {
-    if (this._sirenSaving) return;
-    this._sirenSaving = true;
-    try {
-      await this._doSaveSirenConfig();
-    } finally {
-      this._sirenSaving = false;
-    }
+    return this._withSaving('_sirenSaving', () => this._doSaveSirenConfig());
   }
 
   async _doSaveSirenConfig() {
@@ -4466,7 +4483,7 @@ class SecureMePanelCore extends HTMLElement {
             <button class="sm-btn ghost-outlined" data-action="quick-test-siren"
                     ${this._sirenTestRunning ? 'disabled' : ''}
                     style="font-size:12px;padding:6px 12px;display:flex;align-items:center;gap:5px">
-              ${icon("siren")} ${this._sirenTestRunning ? 'Testing...' : 'Test Sound'}
+              ${icon("siren")} ${this._sirenTestRunning ? 'Tester...' : 'Test lyd'}
             </button>
             <button class="btn-dialog save" data-action="save-siren-config">Gem konfiguration</button>
           </div>
@@ -4544,7 +4561,7 @@ class SecureMePanelCore extends HTMLElement {
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="form-group">
-            <label class="form-label">Duration (seconds)</label>
+            <label class="form-label">Varighed (sekunder)</label>
             <input type="number" class="form-input" min="10" max="600" step="10" data-siren-id="${siren.id}" data-field="duration" value="${siren.duration}">
           </div>
           <div class="form-group">
@@ -4589,13 +4606,7 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveLightsConfig() {
-    if (this._lightsSaving) return;
-    this._lightsSaving = true;
-    try {
-      await this._doSaveLightsConfig();
-    } finally {
-      this._lightsSaving = false;
-    }
+    return this._withSaving('_lightsSaving', () => this._doSaveLightsConfig());
   }
 
   async _doSaveLightsConfig() {
@@ -4703,7 +4714,7 @@ class SecureMePanelCore extends HTMLElement {
                 </select>
               </div>
               <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Duration (seconds)</label>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Varighed (sekunder)</label>
                 <input type="number" min="5" max="300" data-lights-field="flash_duration" value="${this._tempConfig?.flash_duration||30}" style="width:100%;padding:7px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
               </div>
             </div>` : ''}
@@ -4733,7 +4744,7 @@ class SecureMePanelCore extends HTMLElement {
             <button class="sm-btn ghost-outlined" data-action="quick-test-lights"
                     ${this._lightsTestRunning ? 'disabled' : ''}
                     style="font-size:12px;padding:6px 12px;display:flex;align-items:center;gap:5px">
-              ${icon("bulb")} ${this._lightsTestRunning ? 'Testing...' : 'Test Flash'}
+              ${icon("bulb")} ${this._lightsTestRunning ? 'Tester...' : 'Test blink'}
             </button>
             <button class="btn-dialog save" data-action="save-lights-config">Gem konfiguration</button>
           </div>
@@ -4868,7 +4879,7 @@ class SecureMePanelCore extends HTMLElement {
                 ${icon('bell')} Mobile push
               </label>
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;${!ttsEnabled?'opacity:0.5':''}"
-                     title="${!ttsEnabled?'Enable TTS module first':''}">
+                     title="${!ttsEnabled?'Aktiver TTS-modulet først':''}">
                 <input type="checkbox" id="notif-ch-tts" ${hasTTS?'checked':''} ${!ttsEnabled?'disabled':''}>
                 ${icon('speaker')} TTS voice
               </label>
@@ -5195,7 +5206,7 @@ class SecureMePanelCore extends HTMLElement {
 
             ${profiles.length === 0
               ? `<div style="text-align:center;color:var(--sm-text-tertiary);padding:16px;border:1px dashed var(--sm-border);border-radius:8px;font-size:12px">
-                   No speaker profiles yet. Add a media_player above.
+                   Ingen højttalerprofiler endnu. Tilføj en media_player ovenfor.
                  </div>`
               : profiles.map(p => {
                   const vol = Math.round((p.volume || 0.5) * 100);
@@ -5288,7 +5299,7 @@ class SecureMePanelCore extends HTMLElement {
                       </div>
                     `}
                     <div>
-                      <label class="form-label" style="font-size:11px">Speakers (uncheck to exclude)</label>
+                      <label class="form-label" style="font-size:11px">Højttalere (fravælg for at udelade)</label>
                       ${speakerCheckboxes(msg.id, msgSpeakers)}
                     </div>
                   </div>`;
@@ -5310,12 +5321,152 @@ class SecureMePanelCore extends HTMLElement {
     // Prevents listener accumulation on dialog elements.
     const dlg = this.shadowRoot.getElementById('shell-dialog-mount');
     if (!dlg) return;
+    const root = dlg;  // moved handlers below were written against `root`
 
     const on = (sel, evt, fn) => dlg.querySelectorAll(sel).forEach(el => el.addEventListener(evt, fn));
 
     // Cancel / close
     on("[data-action='cancel-dialog'], [data-action='close-dialog'], [data-action='close-sched-dialog']",
       "click", () => this._cancelDialog());
+
+    // Camera, lock, climate and siren dialogs (F-8: bound here, not in _attachTabListeners)
+    // Add camera button
+    root.querySelectorAll("[data-action='add-camera']").forEach(btn => {
+      btn.addEventListener("click", () => this._addCameraRow());
+    });
+    
+    // Remove camera buttons
+    root.querySelectorAll("[data-action='remove-camera']").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cameraId = parseInt(btn.dataset.cameraId);
+        this._removeCameraRow(cameraId);
+      });
+    });
+    
+    // Save camera config
+    root.querySelectorAll("[data-action='save-camera-config']").forEach(btn => {
+      btn.addEventListener("click", () => this._saveCameraConfig());
+    });
+    
+    // Camera field selects (entity_id, poe_port)
+    root.querySelectorAll(".form-select[data-camera-id]").forEach(select => {
+      select.addEventListener("change", () => {
+        const cameraId = parseInt(select.dataset.cameraId);
+        const field = select.dataset.field;
+        this._updateCameraField(cameraId, field, select.value);
+      });
+    });
+    
+    // Radio options for recording mode
+    root.querySelectorAll(".radio-option[data-camera-id]").forEach(option => {
+      option.addEventListener("click", () => {
+        const cameraId = parseInt(option.dataset.cameraId);
+        const field = option.dataset.field;
+        const value = option.dataset.value;
+        this._updateCameraField(cameraId, field, value);
+        // Update selected state
+        const groupName = `mode-${cameraId}`;
+        root.querySelectorAll(`.radio-option[data-camera-id="${cameraId}"]`).forEach(opt => {
+          opt.classList.remove('selected');
+        });
+        option.classList.add('selected');
+        // Update radio input
+        const radio = option.querySelector('input[type="radio"]');
+        if (radio) radio.checked = true;
+      });
+    });
+    
+    // Entity search functionality
+    root.querySelectorAll(".entity-search[data-search-target]").forEach(input => {
+      input.addEventListener("keyup", () => {
+        const targetId = input.dataset.searchTarget;
+        const select = root.querySelector(`#${targetId}`);
+        if (!select) return;
+        
+        const filter = input.value.toLowerCase();
+        const options = select.querySelectorAll('option');
+        
+        options.forEach(option => {
+          if (option.value === '') {
+            option.style.display = '';
+            return;
+          }
+          const text = option.textContent.toLowerCase();
+          option.style.display = text.includes(filter) ? '' : 'none';
+        });
+      });
+    });
+
+    
+    // === Lock Module Handlers ===
+    root.querySelectorAll("[data-action='add-lock']").forEach(b => b.addEventListener("click", () => this._addLockRow()));
+    root.querySelectorAll("[data-action='save-lock-config']").forEach(b => b.addEventListener("click", () => this._saveLockConfig()));
+    root.querySelectorAll("[data-action='remove-lock']").forEach(b => b.addEventListener("click", () => this._removeLockRow(parseInt(b.dataset.lockId))));
+
+    // Lock entity select
+    root.querySelectorAll("select[data-lock-id][data-field='entity_id']").forEach(sel => {
+      sel.addEventListener("change", () => this._updateLockField(parseInt(sel.dataset.lockId), 'entity_id', sel.value));
+    });
+    // Lock number inputs
+    root.querySelectorAll("input[type='number'][data-lock-id]").forEach(inp => {
+      inp.addEventListener("change", () => this._updateLockField(parseInt(inp.dataset.lockId), inp.dataset.field, inp.value));
+    });
+    // Lock checkboxes
+    root.querySelectorAll("input[type='checkbox'][data-lock-id]").forEach(cb => {
+      cb.addEventListener("change", () => this._updateLockField(parseInt(cb.dataset.lockId), cb.dataset.field, cb.checked));
+    });
+    // Lock search: filter select options live (v1.5.4: shared helper)
+    this._wireEntitySearchFilter(root, {
+      searchAttr: "data-lock-search", searchProp: "lockSearch",
+      idAttr: "data-lock-id", domain: "lock",
+    });
+
+    // === Climate Module Handlers ===
+    root.querySelectorAll("[data-action='add-climate']").forEach(b => b.addEventListener("click", () => this._addClimateRow()));
+    root.querySelectorAll("[data-action='save-climate-config']").forEach(b => b.addEventListener("click", () => this._saveClimateConfig()));
+    root.querySelectorAll("[data-action='remove-climate']").forEach(b => b.addEventListener("click", () => this._removeClimateRow(parseInt(b.dataset.climateId))));
+
+    // Climate selects (entity + mode dropdowns)
+    root.querySelectorAll("select[data-climate-id]").forEach(sel => {
+      sel.addEventListener("change", () => this._updateClimateField(parseInt(sel.dataset.climateId), sel.dataset.field, sel.value));
+    });
+    // Climate number inputs
+    root.querySelectorAll("input[type='number'][data-climate-id]").forEach(inp => {
+      inp.addEventListener("change", () => this._updateClimateField(parseInt(inp.dataset.climateId), inp.dataset.field, inp.value));
+    });
+    // Climate search: filter select options live (v1.5.4: shared helper)
+    this._wireEntitySearchFilter(root, {
+      searchAttr: "data-climate-search", searchProp: "climateSearch",
+      idAttr: "data-climate-id", domain: "climate",
+    });
+
+    // === Siren Module Handlers ===
+    root.querySelectorAll("[data-action='add-siren']").forEach(b => b.addEventListener("click", () => this._addSirenRow()));
+    root.querySelectorAll("[data-action='save-siren-config']").forEach(b => b.addEventListener("click", () => this._saveSirenConfig()));
+    root.querySelectorAll("[data-action='quick-test-siren']").forEach(b => b.addEventListener("click", () => this._quickTestSiren()));
+    root.querySelectorAll("[data-action='remove-siren']").forEach(b => b.addEventListener("click", () => this._removeSirenRow(parseInt(b.dataset.sirenId))));
+    root.querySelectorAll("select[data-siren-id], input[data-siren-id]").forEach(inp => {
+      inp.addEventListener("change", () => this._updateSirenField(parseInt(inp.dataset.sirenId), inp.dataset.field, inp.value));
+    });
+
+
+    // Lights dialog (F-8: bound here, not in _attachTabListeners)
+    on("[data-action='save-lights-config']", "click", () => this._saveLightsConfig());
+    on("[data-action='quick-test-lights']", "click", () => this._quickTestLights());
+    on("[data-action='remove-light']", "click", (e) => this._removeLightEntity(e.currentTarget.dataset.entity));
+    on("[data-action='remove-steady-light']", "click", (e) => {
+      const entity = e.currentTarget.dataset.entity;
+      this._tempConfig.steady_entities = (this._tempConfig.steady_entities || []).filter(x => x !== entity);
+      this._rebuildDialog();
+    });
+    on("select[data-lights-field]", "change", (e) =>
+      this._updateLightsField(e.currentTarget.dataset.lightsField, e.currentTarget.value));
+    on("input[type='number'][data-lights-field]", "change", (e) =>
+      this._updateLightsField(e.currentTarget.dataset.lightsField, e.currentTarget.value));
+    on("input[type='checkbox'][data-lights-field]", "change", (e) => {
+      this._updateLightsField(e.currentTarget.dataset.lightsField, e.currentTarget.checked);
+      this._render();
+    });
 
     // TTS dialog
     on("[data-action='save-tts-config']",  "click", () => this._saveTTSConfig());
@@ -5994,148 +6145,12 @@ class SecureMePanelCore extends HTMLElement {
     });
     
     
-    // Add camera button
-    root.querySelectorAll("[data-action='add-camera']").forEach(btn => {
-      btn.addEventListener("click", () => this._addCameraRow());
-    });
-    
-    // Remove camera buttons
-    root.querySelectorAll("[data-action='remove-camera']").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const cameraId = parseInt(btn.dataset.cameraId);
-        this._removeCameraRow(cameraId);
-      });
-    });
-    
-    // Save camera config
-    root.querySelectorAll("[data-action='save-camera-config']").forEach(btn => {
-      btn.addEventListener("click", () => this._saveCameraConfig());
-    });
-    
-    // Camera field selects (entity_id, poe_port)
-    root.querySelectorAll(".form-select[data-camera-id]").forEach(select => {
-      select.addEventListener("change", () => {
-        const cameraId = parseInt(select.dataset.cameraId);
-        const field = select.dataset.field;
-        this._updateCameraField(cameraId, field, select.value);
-      });
-    });
-    
-    // Radio options for recording mode
-    root.querySelectorAll(".radio-option[data-camera-id]").forEach(option => {
-      option.addEventListener("click", () => {
-        const cameraId = parseInt(option.dataset.cameraId);
-        const field = option.dataset.field;
-        const value = option.dataset.value;
-        this._updateCameraField(cameraId, field, value);
-        // Update selected state
-        const groupName = `mode-${cameraId}`;
-        root.querySelectorAll(`.radio-option[data-camera-id="${cameraId}"]`).forEach(opt => {
-          opt.classList.remove('selected');
-        });
-        option.classList.add('selected');
-        // Update radio input
-        const radio = option.querySelector('input[type="radio"]');
-        if (radio) radio.checked = true;
-      });
-    });
-    
-    // Entity search functionality
-    root.querySelectorAll(".entity-search[data-search-target]").forEach(input => {
-      input.addEventListener("keyup", () => {
-        const targetId = input.dataset.searchTarget;
-        const select = root.querySelector(`#${targetId}`);
-        if (!select) return;
-        
-        const filter = input.value.toLowerCase();
-        const options = select.querySelectorAll('option');
-        
-        options.forEach(option => {
-          if (option.value === '') {
-            option.style.display = '';
-            return;
-          }
-          const text = option.textContent.toLowerCase();
-          option.style.display = text.includes(filter) ? '' : 'none';
-        });
-      });
-    });
-
-    
-    // === Lock Module Handlers ===
     root.querySelectorAll("[data-action='open-lock-config']").forEach(b => b.addEventListener("click", () => this._openLockConfig()));
-    root.querySelectorAll("[data-action='add-lock']").forEach(b => b.addEventListener("click", () => this._addLockRow()));
-    root.querySelectorAll("[data-action='save-lock-config']").forEach(b => b.addEventListener("click", () => this._saveLockConfig()));
-    root.querySelectorAll("[data-action='remove-lock']").forEach(b => b.addEventListener("click", () => this._removeLockRow(parseInt(b.dataset.lockId))));
-
-    // Lock entity select
-    root.querySelectorAll("select[data-lock-id][data-field='entity_id']").forEach(sel => {
-      sel.addEventListener("change", () => this._updateLockField(parseInt(sel.dataset.lockId), 'entity_id', sel.value));
-    });
-    // Lock number inputs
-    root.querySelectorAll("input[type='number'][data-lock-id]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateLockField(parseInt(inp.dataset.lockId), inp.dataset.field, inp.value));
-    });
-    // Lock checkboxes
-    root.querySelectorAll("input[type='checkbox'][data-lock-id]").forEach(cb => {
-      cb.addEventListener("change", () => this._updateLockField(parseInt(cb.dataset.lockId), cb.dataset.field, cb.checked));
-    });
-    // Lock search: filter select options live (v1.5.4: shared helper)
-    this._wireEntitySearchFilter(root, {
-      searchAttr: "data-lock-search", searchProp: "lockSearch",
-      idAttr: "data-lock-id", domain: "lock",
-    });
-
-    // === Climate Module Handlers ===
     root.querySelectorAll("[data-action='open-climate-config']").forEach(b => b.addEventListener("click", () => this._openClimateConfig()));
-    root.querySelectorAll("[data-action='add-climate']").forEach(b => b.addEventListener("click", () => this._addClimateRow()));
-    root.querySelectorAll("[data-action='save-climate-config']").forEach(b => b.addEventListener("click", () => this._saveClimateConfig()));
-    root.querySelectorAll("[data-action='remove-climate']").forEach(b => b.addEventListener("click", () => this._removeClimateRow(parseInt(b.dataset.climateId))));
-
-    // Climate selects (entity + mode dropdowns)
-    root.querySelectorAll("select[data-climate-id]").forEach(sel => {
-      sel.addEventListener("change", () => this._updateClimateField(parseInt(sel.dataset.climateId), sel.dataset.field, sel.value));
-    });
-    // Climate number inputs
-    root.querySelectorAll("input[type='number'][data-climate-id]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateClimateField(parseInt(inp.dataset.climateId), inp.dataset.field, inp.value));
-    });
-    // Climate search: filter select options live (v1.5.4: shared helper)
-    this._wireEntitySearchFilter(root, {
-      searchAttr: "data-climate-search", searchProp: "climateSearch",
-      idAttr: "data-climate-id", domain: "climate",
-    });
-
-    // === Siren Module Handlers ===
     root.querySelectorAll("[data-action='open-siren-config']").forEach(b => b.addEventListener("click", () => this._openSirenConfig()));
-    root.querySelectorAll("[data-action='add-siren']").forEach(b => b.addEventListener("click", () => this._addSirenRow()));
-    root.querySelectorAll("[data-action='save-siren-config']").forEach(b => b.addEventListener("click", () => this._saveSirenConfig()));
-    root.querySelectorAll("[data-action='quick-test-siren']").forEach(b => b.addEventListener("click", () => this._quickTestSiren()));
-    root.querySelectorAll("[data-action='remove-siren']").forEach(b => b.addEventListener("click", () => this._removeSirenRow(parseInt(b.dataset.sirenId))));
-    root.querySelectorAll("select[data-siren-id], input[data-siren-id]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateSirenField(parseInt(inp.dataset.sirenId), inp.dataset.field, inp.value));
-    });
 
     // === Lights Module Handlers ===
     root.querySelectorAll("[data-action='open-lights-config']").forEach(b => b.addEventListener("click", () => this._openLightsConfig()));
-    root.querySelectorAll("[data-action='save-lights-config']").forEach(b => b.addEventListener("click", () => this._saveLightsConfig()));
-    root.querySelectorAll("[data-action='quick-test-lights']").forEach(b => b.addEventListener("click", () => this._quickTestLights()));
-    root.querySelectorAll("[data-action='remove-light']").forEach(b => b.addEventListener("click", () => this._removeLightEntity(b.dataset.entity)));
-    root.querySelectorAll("[data-action='remove-steady-light']").forEach(b => b.addEventListener("click", () => {
-      this._tempConfig.steady_entities = (this._tempConfig.steady_entities || []).filter(e => e !== b.dataset.entity);
-      this._rebuildDialog();
-    }));
-
-    // Lights field selects and checkboxes
-    root.querySelectorAll("select[data-lights-field]").forEach(sel => {
-      sel.addEventListener("change", () => this._updateLightsField(sel.dataset.lightsField, sel.value));
-    });
-    root.querySelectorAll("input[type='number'][data-lights-field]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateLightsField(inp.dataset.lightsField, inp.value));
-    });
-    root.querySelectorAll("input[type='checkbox'][data-lights-field]").forEach(cb => {
-      cb.addEventListener("change", () => { this._updateLightsField(cb.dataset.lightsField, cb.checked); this._render(); });
-    });
 
     // === TTS Module Handlers (tab-level only — dialog listeners in _attachDialogListeners) ===
     root.querySelectorAll("[data-action='open-tts-config']").forEach(b => b.addEventListener("click", () => this._openTTSConfig()));

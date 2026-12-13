@@ -1,23 +1,23 @@
 # Secure Me — Architecture & Design
 
-**Version:** 2.2.0  
-**Date:** 2026-11-16  
-**Status:** Production Ready (v2.2.0)
+**Version:** 2.5.1  
+**Date:** 2026-12-13  
+**Status:** Production Ready (v2.5.1)
 
 ---
 
 ## 1. Overview
 
-Secure Me is a multi-zone Home Assistant alarm system designed around **pure state machines** and **engine-based architecture**. All state logic is decoupled from Home Assistant dependencies, enabling offline unit testing and maintainability.
+Secure Me is a multi-zone Home Assistant alarm system. The alarm logic lives in `AlarmStateMachine` (`state_machine.py`) and `ZoneManager` (`zones.py`). Presence automation, floorplan and notifications are separate runtime components that are wired to Home Assistant by the coordinator.
 
-Version 2.2.0 adds **NFC tag control** (each tag can optionally require a PIN) while keeping the engine pattern. Test counts are in CI.
+Version 2.2.0 added **NFC tag control**. Since 2.5.1 a tag requires a PIN unless `requires_pin` is set to `false`. The `engine/` package was removed in 2.5.1 because it duplicated `auto_actions.py`. Test counts are in CI.
 
 ### Core Design Principles
 
 1. **State Machine as Source of Truth** — All state transitions (arm, disarm, trigger) are explicit, testable events
-2. **Engine Pattern** — Extracted logic into standalone, injectable state machines (`BaseEngine`)
-3. **Minimal HA Coupling** — Engines operate independently; only coordinators bridge to HA
-4. **Testability First** — engine tests run without an HA instance (coverage: see CI)
+2. **Modules** — Each alarm device type is an `AlarmModule` subclass (`modules/base.py`), created by `ModuleDispatcher`
+3. **Coordinator as HA Bridge** — `coordinator.py` owns the wiring to Home Assistant; the runtime components import HA types directly
+4. **Testability** — tests use `pytest-homeassistant-custom-component` (see `tests/conftest.py`); coverage is reported in CI
 5. **Async-Only I/O** — No blocking calls; full `asyncio` compliance
 6. **Security by Default** — bcrypt PIN hashing, optional per-tag PIN, code lockout after repeated failures
 
@@ -47,37 +47,27 @@ Version 2.2.0 adds **NFC tag control** (each tag can optionally require a PIN) w
                             │ direct method calls
                             │
 ┌─────────────────────────────────────────────────────────────┐
-│ State Machine Engine Layer (Pure Logic)                    │
-│ ┌──────────────────────────────────────────────────────┐  │
-│ │ BaseEngine                               │  │
-│ │ • async_start(), async_stop(), cleanup             │  │
-│ │ • Task lifecycle management                         │  │
-│ └──────────────────────────────────────────────────────┘  │
-│                                                             │
-│ ┌──────────────────────────────────────────────────────┐  │
-│ │ AutoActionsEngine (offline copy)                      │  │
-│ │ • Presence-based automation                         │  │
-│ │ • Tracks person entities (home/away state)         │  │
-│ │ • Manages lock/alarm/camera action delays          │  │
-│ │ • Arrival confirmation + fake presence blocking    │  │
-│ │ • Stale tracker timeout (30 min, configurable)     │  │
-│ └──────────────────────────────────────────────────────┘  │
-│                                                             │
-│ ┌──────────────────────────────────────────────────────┐  │
-│ │ FloorplanEngine                          │  │
-│ │ • Room & opening state tracking                     │  │
-│ │ • Live-view coordinates                             │  │
-│ │ • No HA dependencies                                │  │
-│ │ • Sensor pin markers (active/inactive states)       │  │
-│ └──────────────────────────────────────────────────────┘  │
-│                                                             │
-│ ┌──────────────────────────────────────────────────────┐  │
-│ │ NotificationEngine                       │  │
-│ │ • Event routing rules                               │  │
-│ │ • User preferences (quiet hours, channels)          │  │
-│ │ • Dispatcher pattern for delivery                   │  │
-│ │ • Multi-language support (DA/EN)                    │  │
-│ └──────────────────────────────────────────────────────┘  │
+┌─────────────────────────────────────────────────────────────┐
+│ Runtime Components (HA-aware)                               │
+│ ┌──────────────────────────────────────────────────────────┐│
+│ │ AutoActionsManager (auto_actions.py)                     ││
+│ │ • Presence-based automation (person entities)            ││
+│ │ • Lock/alarm/camera action delays                        ││
+│ │ • Arrival confirmation, opt-in recheck on disarm         ││
+│ │ • Stale tracker timeout (30 min, configurable)           ││
+│ └──────────────────────────────────────────────────────────┘│
+│ ┌──────────────────────────────────────────────────────────┐│
+│ │ ws_floorplan.py                                          ││
+│ │ • WebSocket commands for room and marker data            ││
+│ │ • Sensor pin markers (active/inactive states)            ││
+│ │ • Uses HA APIs; not a separate engine                    ││
+│ └──────────────────────────────────────────────────────────┘│
+│ ┌──────────────────────────────────────────────────────────┐│
+│ │ NotificationDispatcher (notification_dispatcher.py)      ││
+│ │ • Routing by alarm state and event type                  ││
+│ │ • Per-user settings (quiet hours, channels)              ││
+│ │ • Multi-language support (DA/EN)                         ││
+│ └──────────────────────────────────────────────────────────┘│
 └─────────────────────────────────────────────────────────────┘
                             ▲
                             │ injected via __init__
@@ -94,35 +84,26 @@ Version 2.2.0 adds **NFC tag control** (each tag can optionally require a PIN) w
 
 ---
 
-## 3. Engine Architecture
+## 3. Runtime Components
 
-### 3.1 BaseEngine Pattern
+### 3.1 Lifecycle Pattern
 
-All engines inherit from `BaseEngine`, providing a consistent lifecycle:
+> **Note (2.5.1):** There is no shared base class. `BaseEngine` and the `engine/` package were removed in 2.5.1. Each component now has its own lifecycle methods, as described below.
 
-```python
-class BaseEngine:
-    """Base class for all Secure Me state machines."""
-    
-    async def async_start(self) -> None:
-        """Start the engine: initialize timers, listeners, state."""
-        
-    async def async_stop(self) -> None:
-        """Stop the engine: cancel all tasks, cleanup."""
-        
-    async def async_cleanup(self) -> None:
-        """Final cleanup before removal."""
-```
+Long-running components do not share a base class. The coordinator and the module dispatcher call each one's own lifecycle methods:
 
-**Benefits:**
-- Uniform startup/shutdown across all engines
-- Task tracking prevents orphaned coroutines
-- Testable without HA instance
-- Zero HA dependencies in engine implementation
+| Component | Setup | Teardown | Called from |
+|-----------|-------|----------|-------------|
+| `AutoActionsManager` (`auto_actions.py`) | `async_start()` | `async_stop()`: unsubscribes listeners, cancels action and recheck tasks | `coordinator.py` on start and on shutdown |
+| Alarm modules (`modules/*.py`, base class `AlarmModule`) | `async_initialize()` | `async_shutdown()`, then `async_cleanup()` | `async_cleanup()` is called by `module_dispatch.py`. Production code never calls `async_initialize()`; only tests do |
+
+**Notes:**
+- Task tracking: `AutoActionsManager` keeps its pending action tasks in `_action_tasks` and its arrival and recheck tasks in `_arrival_task` and `_recheck_task`. `async_stop()` cancels all of them and awaits the cancellation.
+- `auto_actions.py` and the modules import Home Assistant, so they are tested with `pytest-homeassistant-custom-component`, not as plain Python.
 
 ### 3.2 Auto Actions
 
-**Runtime:** `AutoActionsManager` in `auto_actions.py` is what the coordinator uses. `engine/auto_actions_engine.py` is a standalone copy of the same logic without HA dependencies, used for offline tests. The table below describes `AutoActionsManager`.
+**Runtime:** `AutoActionsManager` in `auto_actions.py` is what the coordinator uses. The former standalone copy in `engine/auto_actions_engine.py` was removed in 2.5.1. The table below describes `AutoActionsManager`.
 
 **Purpose:** Presence-based automation — arm/disarm/lock/camera actions triggered by person entity state changes.
 
@@ -136,15 +117,28 @@ class BaseEngine:
 | `_execute_action()` | Dispatch to `_do_lock()`, `_do_alarm()`, `_do_camera()` in `auto_actions.py` |
 | `_cancel_all_action_tasks()` | User returns home: cancel all queued actions |
 | `_send_summary_notification()` | Report action results to user |
+| `_on_person_arrived()` / `_confirm_arrival()` | Fires `secure_me_person_home`. After `arrival_confirmation_delay`, cancels pending actions if the person is still home (`unknown`/`unavailable` do not count) |
+| `_handle_alarm_disarmed()` / `_run_recheck_after_delay()` | Opt-in re-check after a disarm while everyone is away |
+| `_retry_alarm_after_delay()` | One-shot retry of a failed auto-arm, only if the house is still empty and disarmed |
+| `_periodic_stale_check()` | Every 5 minutes: if all trackers count as away (including stale ones), starts `_on_home_empty()` |
+
+**Action rules (from the code):**
+- Lock: locks that are already locked are skipped. A lock whose door sensor reports open is skipped. Each lock call uses the lock module's retrying service call.
+- Alarm: arming is only attempted when the coordinator state is `disarmed`. Otherwise the action is recorded as skipped. A rejected arm reports the open sensors that blocked it.
+- Camera: `CameraModule.async_arm("away")` is called. If the camera module is disabled, the action is recorded as skipped.
 
 **State:** `_tracker_entities`, `_action_tasks`, `_done_actions`, `_action_results`, `_tracker_stale_since`, `_all_away_since`
 
 **Configuration Parameters:**
-- `lock_delay` (int, seconds) — Delay before auto-locking (default: 120)
-- `alarm_delay` (int, seconds) — Delay before auto-arming (default: 300)
-- `camera_delay` (int, seconds) — Delay before activating cameras (default: 0)
+- `auto_lock_delay` (int, seconds) — Delay before auto-locking (default: 120)
+- `auto_alarm_delay` (int, seconds) — Delay before auto-arming (default: 300)
+- `auto_camera_delay` (int, seconds) — Delay before activating cameras (default: 0)
 - `stale_tracker_timeout` (int, seconds) — GPS tracker unavailability threshold (default: 1800)
 - `arrival_confirmation_delay` (int, seconds) — Wait before confirming arrival (default: 60)
+- `recheck_on_disarm` (bool) — Opt-in re-check when the alarm is disarmed while everyone is away (default: false)
+- `recheck_delay` (int, seconds) — Wait before the re-check runs (default: 30)
+- `recheck_min_away_duration` (int, seconds) — Continuous emptiness required before the re-check acts (default: 300)
+- `recheck_include_lock`, `recheck_include_alarm`, `recheck_include_camera` (bool) — Which action types the re-check may schedule (default: true)
 
 **Input Events:**
 - `state_changed` (hass event bus): a tracker of a Secure Me user changed state
@@ -156,71 +150,57 @@ class BaseEngine:
 - User notifications: one summary when all scheduled actions have settled
 - HA events: `secure_me_home_empty`, `secure_me_person_home`, `secure_me_auto_action_done`
 
-**Offline Testability:** the `engine/` copy has no HA dependencies. `AutoActionsManager` in `auto_actions.py` does import HA and is not offline-testable  
+**Offline Testability:** `AutoActionsManager` in `auto_actions.py` imports HA and is not offline-testable. The `engine/` copy that used to be offline-testable was removed in 2.5.1  
 **Test Files:** 
-- `test_auto_actions_engine.py` (2 tests)
-- `test_auto_actions_engine_extended.py` (9 tests)
-- `test_auto_actions_engine_full.py` (11 tests)
-- `test_auto_actions_engine_timer_expansion.py` (25+ tests)
-- `test_auto_actions_reliability.py` (17 tests)
+- `test_auto_actions.py` (27 test functions)
+- `test_auto_actions_reliability.py` (16 test functions)
+- `test_fake_presence_selective.py` (7 test functions)
+
+The `test_auto_actions_engine*.py` files named in earlier versions of this document no longer exist.
 
 ---
 
-### 3.3 FloorplanEngine
+### 3.3 Floorplan (`ws_floorplan.py`)
 
-**Purpose:** Room & opening state tracking for live-view visualization.
+**Purpose:** Floorplan image, room and opening markers, and sensor pins for the panel's live view. The module is a set of WebSocket commands. There is no separate engine class.
 
-**Key Components:**
+**WebSocket commands:**
 
-| Component | Purpose |
-|-----------|---------|
-| `load_state(config)` | Load room/opening definitions from store |
-| `update_opening_state(room_id, opening_id, is_open)` | Sensor update triggers opening state change |
-| `get_room_status(room_id)` | Return room's current open/closed status |
-| `get_state()` | Full floorplan state snapshot |
-| `add_sensor_to_room()` | Link sensor to room for live glow |
+| Command | Purpose |
+|---------|---------|
+| `secure_me/get_floorplan` | Read the floorplan metadata, markers and state |
+| `secure_me/save_floorplan_image` | Save the PNG. The file signature and dimensions are checked |
+| `secure_me/save_floorplan_markers` | Save rooms, openings and sensor markers. Rooms and openings are validated by `_validate_floorplan_rooms` (since 2.5.1) |
+| `secure_me/delete_floorplan` | Remove the floorplan |
 
-**State:** `_rooms` dict, `_openings` dict, sensor→room mappings, PNG metadata
+**Storage:** The image is written to a file. The store keeps the metadata and markers. A base64 copy of the image is kept in the store and restored if the file is missing (`async_restore_floorplan_image_from_backup`). A legacy image file is migrated on startup.
 
-**Features:**
-- PNG image storage (backed up in HA storage, auto-restored on startup)
-- Room drawing (rectangles and polygons)
-- Sensor pin markers with live state (red = active, green = inactive)
-- Door/window opening indicators
-- 20-step undo support
-
-**Offline Testability:** ✅ Yes — zero HA dependencies  
-**Test Files:** 
-- `test_floorplan_engine.py` (3 tests)
-- `test_floorplan_engine_full.py` (11 tests)
-- `test_ws_floorplan.py` (70+ tests for WebSocket endpoints)
+**Offline Testability:** not applicable. The module uses Home Assistant APIs.  
+**Test Files:**
+- `test_ws_floorplan.py` (68 test functions for the WebSocket commands)
 
 ---
 
-### 3.4 NotificationEngine
+### 3.4 Notification Dispatcher (`notification_dispatcher.py`)
 
-**Purpose:** Event routing rules + user preferences (quiet hours, do-not-disturb, channels).
+**Purpose:** Sends alarm notifications to users by push and by TTS. The routing rules are documented in the module header. There is no separate engine class.
 
-**Key Components:**
+**Routing by alarm state:**
+- Smoke and water leak: a critical push to every user with `receive_critical`. The critical payload bypasses do-not-disturb and silent mode. This cannot be disabled.
+- Armed and disarmed: only the user who armed or disarmed.
+- Arming: the user who is arming.
+- Pending and triggered: users with `receive_critical`.
+- Low battery: users with `receive_alerts`.
 
-| Component | Purpose |
-|-----------|---------|
-| `should_notify(event_type, user_id)` | Check quiet hours, preferences, criticality |
-| `route_notification(event_type)` | Determine channel(s): mobile, email, dashboard, push |
-| `get_notification_text(event_type, context)` | Format message (Danish preferred, fallback English) |
-| `get_user_preferences(user_id)` | Return user's notification settings |
-| `queue_notification()` | Enqueue message for delivery (prevents duplication) |
+**Per-user settings:** `notify_service`, `receive_critical`, `receive_alerts`, `receive_own_actions`, and the TTS quiet hours `tts_quiet_start` and `tts_quiet_end`. Quiet hours use local time (since 2.5.1).
 
-**Configuration Per User:**
-- Quiet hours (start/end time)
-- Do-not-disturb (full disable)
-- Preferred channels (mobile, email, dashboard)
-- Critical events always bypass quiet hours
+**Code:**
+- `NotificationDispatcher` has handlers for triggered, armed, disarmed, arming, pending and sensor state changes (`_on_*` methods). `async_setup_dispatcher` creates it.
+- Helper functions: `_dispatch_for_trigger`, `_send_push`, `_send_tts_to_user`, `dispatch_low_battery`, `dispatch_home_alone_door_trigger` and `handle_home_alone_quick_response`.
 
-**Offline Testability:** ✅ Yes (except HA service calls, which are injected)  
-**Test Files:** 
-- `test_notification_engine.py` (8 tests)
-- Integration tests with coordinator
+**Offline Testability:** not applicable. Notifications are Home Assistant service calls.  
+**Test Files:**
+- `test_notification_dispatcher.py` (10 test functions)
 
 ---
 
@@ -269,10 +249,12 @@ store["nfc_tags"] = {
 
 ### 5.1 Coordinator's Role
 
-`coordinator.py` is the **bridge** between engines and Home Assistant:
+> **Note (2.5.1):** The coordinator creates the components directly: `AlarmStateMachine`, `ZoneManager` and `ModuleDispatcher` in `__init__`, and `AutoActionsManager` when it starts. There are no engine classes.
 
-1. **Engine Instantiation** — Creates engine instances, passes config/store
-2. **HA Event Routing** — Listens to `state_changed`, `tag_scanned`, converts to engine inputs
+`coordinator.py` is the **bridge** between the runtime components and Home Assistant:
+
+1. **Component Wiring** — Creates the state machine, zone manager, module dispatcher and auto-actions manager, and passes config/store
+2. **HA Event Routing** — Listens to `state_changed` and `tag_scanned` and passes them to the components
 3. **Module Dispatch** — Calls ModuleDispatcher for siren/camera/lock/etc. execution
 4. **State Machine** — Tracks alarm state (armed/disarmed/triggered)
 5. **Health Scoring** — Aggregates module health into diagnostics
@@ -289,7 +271,7 @@ hass.setup_entry()
     → AutoActionsManager.async_start() ← subscribes to state_changed, then _check_initial_presence()
   → services registered (arm_away, disarm, trigger, ...)
 
-(FloorplanEngine and NotificationEngine are not started by the coordinator; see section 3.)
+(The floorplan module and NotificationDispatcher are not separate engines; see section 3.)
 ```
 
 ### 5.3 Event Flow Example: "Person Goes Away"
@@ -480,43 +462,24 @@ The panel-config API is internal to `secure-me-panel.js`. API.md documents only 
 
 ## 10. Testing Strategy
 
-### 10.1 Test Categories
+### 10.1 Test Overview
 
-The numbers below are estimates and were not re-verified in this pass. CI is authoritative.
+Counted from the `tests/` folder in 2.5.1:
 
-| Category | Files | Tests | Coverage |
-|----------|-------|-------|----------|
-| **Engine Tests** | 10 | 100+ | 90%+ |
-| **Integration Tests** | 12 | 150+ | 85%+ |
-| **Service Tests** | 1 | 20 | 95%+ |
-| **Module Tests** | 7 | 50+ | 85%+ |
-| **State Machine Tests** | 2 | 20 | 90%+ |
-| **WebSocket Tests** | 3 | 60+ | 80%+ |
-| **Other** | 2 | 10+ | 75%+ |
-| **TOTAL** | **37+** | **400+** | **80%+** |
+| Measure | Count |
+|---------|-------|
+| Test files (`test_*.py`) | 44 |
+| Test functions (`def test_`) | 708 |
 
-### 10.2 Offline Test Example
+The function count does not include parametrized cases. The full run reports more tests than functions; see `STATUS.md` for the latest pass count. Coverage is reported in CI.
 
-```python
-# Illustrative only: method names differ from the real tests. See tests/test_auto_actions_engine.py
-@pytest.mark.asyncio
-async def test_auto_actions_all_persons_away():
-    """AutoActionsEngine starts timers when all persons leave."""
-    engine = AutoActionsEngine(
-        store=MockStore(...),
-        coordinator=MockCoordinator(),
-        config={"lock_delay": 120, "enabled": True}
-    )
-    
-    await engine.async_start()
-    
-    # Simulate person going away
-    await engine._on_person_state_changed("person.alice", "not_home")
-    
-    # Assert lock action scheduled
-    assert "lock" in engine._action_tasks
-    assert engine._action_tasks["lock"].get_coro() is not None
-```
+### 10.2 Testing the Runtime Components
+
+Components that import Home Assistant (`AutoActionsManager`, `NotificationDispatcher`, `ws_floorplan.py`) are tested with `pytest-homeassistant-custom-component`. Shared helpers and mock classes are in `tests/conftest.py`. The real tests show the pattern:
+
+- `tests/test_auto_actions.py`: presence tracking, recheck on disarm and fake presence
+- `tests/test_auto_actions_reliability.py`: stale trackers, failed arm and retry
+- `tests/test_notification_dispatcher.py`: TTS messages per action, with fallback texts
 
 ---
 
@@ -540,14 +503,14 @@ The figures below are estimates, not measurements.
 | Component | Size | Note |
 |-----------|------|------|
 | Store (at rest) | ~2 MB | 500 zones + users + NFC tags + configs |
-| AutoActionsEngine | ~50 KB | Tracked persons, timers, caches |
+| AutoActionsManager | ~50 KB (not re-measured for 2.5.1) | Tracked persons, timers, caches |
 | Frontend (JS) | ~367 KB | secure-me-panel.js, uncompressed |
 | NFC tags cache | ~5 KB | Per 100 users |
 | Total resident | ~2.5 MB | Typical home setup |
 
 ### 11.3 CPU Usage
 
-- **Idle (no events):** <0.1% (engines sleep)
+- **Idle (no events):** <0.1% (timers and listeners sleep)
 - **Active arming:** <1% (state transitions, module dispatch)
 - **NFC scan:** <2% (bcrypt verification + event dispatch)
 - **Auto-actions running:** <1.5% (timers, presence checks)
@@ -614,14 +577,14 @@ The real NFC tests are in `tests/test_nfc_tag_handling.py`. The old snippet was 
 - **STATUS.md** — Version history & release notes
 - **CHANGELOG.md** — Detailed changelog
 - **quality_scale.yaml** — HACS Silver/Gold tier requirements
-- **tests/** — 41 test files (CI is authoritative for counts)
-- **test_auto_actions_engine.py** — Engine pattern example
+- **tests/** — test files in `tests/` (CI is authoritative for counts)
+- **test_auto_actions.py** — Auto actions tests
 
 ---
 
 **Maintained by:** Secure Me Team  
-**Last Updated:** 2026-11-16  
-**Status:** Production Ready (v2.2.0)  
+**Last Updated:** 2026-12-13  
+**Status:** Production Ready (v2.5.1)  
 **Test Coverage:** see CI (not re-verified locally)  
 **Code Quality:** Zero linting violations (Ruff), strict type hints (PEP 563)
 
