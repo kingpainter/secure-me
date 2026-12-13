@@ -22,7 +22,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.secure_me.const import DOMAIN
 from custom_components.secure_me.services import (
@@ -200,7 +202,7 @@ class TestArmServices:
         _wire(hass, coordinator=coordinator)
         async_register_services(hass)
 
-        with pytest.raises(Exception):
+        with pytest.raises((vol.Invalid, HomeAssistantError)):
             await hass.services.async_call(DOMAIN, "arm_away", {}, blocking=True)
 
         assert coordinator.calls == []
@@ -257,7 +259,7 @@ class TestDisarmService:
         _wire(hass, coordinator=coordinator)
         async_register_services(hass)
 
-        with pytest.raises(Exception):
+        with pytest.raises((vol.Invalid, HomeAssistantError)):
             await hass.services.async_call(DOMAIN, "disarm", {}, blocking=True)
 
         assert coordinator.calls == []  # handler must never have been reached
@@ -326,7 +328,7 @@ class TestRunTestService:
             "custom_components.secure_me.ws_modules._run_test_internal", mock_run
         )
 
-        with pytest.raises(Exception):
+        with pytest.raises((vol.Invalid, HomeAssistantError)):
             await hass.services.async_call(
                 DOMAIN, "run_test", {"test_type": "extra_thorough"}, blocking=True
             )
@@ -343,7 +345,7 @@ class TestRunTestService:
             "custom_components.secure_me.ws_modules._run_test_internal", mock_run
         )
 
-        with pytest.raises(Exception):
+        with pytest.raises((vol.Invalid, HomeAssistantError)):
             await hass.services.async_call(DOMAIN, "run_test", {}, blocking=True)
 
 
@@ -412,7 +414,7 @@ class TestModuleEnableDisable:
         _wire(hass, coordinator=coordinator, store=store)
         async_register_services(hass)
 
-        with pytest.raises(Exception):
+        with pytest.raises((vol.Invalid, HomeAssistantError)):
             await hass.services.async_call(
                 DOMAIN,
                 "enable_module",

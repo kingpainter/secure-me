@@ -111,6 +111,9 @@ async def _call_ws_handler(handler, hass, connection, msg):
     except Unauthorized:
         connection.send_error(msg["id"], "unauthorized", "Unauthorized")
     await hass.async_block_till_done(wait_background_tasks=True)
+    # T-10: an exception raised inside the handler goes to async_handle_exception
+    # and is otherwise silent. Fail the test if that happened.
+    connection.async_handle_exception.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

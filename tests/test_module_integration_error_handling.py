@@ -131,11 +131,12 @@ class TestModuleGracefulDegradation:
     @pytest.mark.asyncio
     async def test_module_test_catches_exceptions(self, mock_hass):
         """Module test method handles exceptions gracefully."""
-        config = {}
+        config = {"cameras": ["camera.front"]}
         module = CameraModule(mock_hass, config)
         mock_hass.services.async_call.side_effect = Exception("Test failed")
 
         result = await module.async_test()
 
-        # Should return a dict even on error
+        # Should return a dict even on error, and mark the test as failed
         assert isinstance(result, dict)
+        assert result.get("success") is False

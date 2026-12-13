@@ -160,7 +160,7 @@ class TestNormalizeModuleConfig:
     def test_camera_without_poe_ports_omits_poe_switches_key(self):
         config = {"cameras": [{"entity_id": "camera.front"}]}
         result = normalize_module_config("camera", config)
-        assert "poe_switches" not in result or result.get("poe_switches") == []
+        assert "poe_switches" not in result
 
     def test_lock_extracts_entity_ids_from_locks_key(self):
         config = {"locks": [{"entity_id": "lock.front"}, "lock.back"]}

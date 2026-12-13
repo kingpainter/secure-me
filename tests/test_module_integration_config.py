@@ -94,8 +94,8 @@ class TestModuleConfigurationValidation:
         """Camera module validates POE delay bounds."""
         config = {"poe_delay": 500}  # Too high
         module = CameraModule(mock_hass, config)
-        # Module should clamp to MAX_POE_DELAY (300)
-        assert module.poe_delay <= 300
+        # Module should clamp to MAX_POE_DELAY (300) exactly
+        assert module.poe_delay == 300
 
     @pytest.mark.asyncio
     async def test_retry_config_from_module_config(self, mock_hass):

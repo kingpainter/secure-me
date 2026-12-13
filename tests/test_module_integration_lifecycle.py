@@ -132,6 +132,8 @@ class TestModuleLifecycle:
         """Module.async_shutdown completes without error."""
         module = CameraModule(mock_hass, camera_config)
         await module.async_shutdown()
+        assert module._post_arm_task is None
+        assert module._post_disarm_task is None
 
     @pytest.mark.asyncio
     async def test_module_cleanup_calls_shutdown(self, mock_hass, camera_config):

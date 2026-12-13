@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+from custom_components.secure_me.code_attempts import CodeAttemptLimiter
 from custom_components.secure_me.const import (
     EVENT_SECURE_ME_TAG_SCANNED,
     NFC_ACTION_ARM_AWAY,
     NFC_ACTION_DISARM,
 )
-from custom_components.secure_me.code_attempts import CodeAttemptLimiter
 from custom_components.secure_me.coordinator import SecureMeCoordinator
 
 
@@ -58,8 +58,19 @@ async def test_unregistered_tag_is_ignored():
     coord.hass.bus.async_fire.assert_not_called()
 
 
-async def test_pinless_tag_disarms_without_code_check():
-    tags = {"t1": {"action": NFC_ACTION_DISARM, "name": "Phone"}}
+async def test_tag_without_requires_pin_needs_pin():
+    """B-5: a tag with no requires_pin field defaults to PIN required (fail-closed)."""
+    tags = {"t1": {"action": NFC_ACTION_DISARM, "name": "Legacy"}}
+    coord = _make_coordinator(tags)
+
+    await _scan(coord, "t1")
+
+    coord.async_disarm.assert_not_awaited()
+
+
+async def test_explicit_pinless_tag_disarms_without_code_check():
+    """A tag the user explicitly set to requires_pin=False still disarms without a code."""
+    tags = {"t1": {"action": NFC_ACTION_DISARM, "name": "Phone", "requires_pin": False}}
     coord = _make_coordinator(tags)
 
     payload = await _scan(coord, "t1")
@@ -127,7 +138,9 @@ async def test_pin_tag_with_correct_pin_disarms():
 
 
 async def test_arm_away_tag_arms_without_pin():
-    tags = {"t2": {"action": NFC_ACTION_ARM_AWAY, "name": "Sticker"}}
+    tags = {
+        "t2": {"action": NFC_ACTION_ARM_AWAY, "name": "Sticker", "requires_pin": False}
+    }
     coord = _make_coordinator(tags)
 
     payload = await _scan(coord, "t2")
@@ -137,7 +150,7 @@ async def test_arm_away_tag_arms_without_pin():
 
 
 async def test_rejected_disarm_reports_failure():
-    tags = {"t1": {"action": NFC_ACTION_DISARM, "name": "Phone"}}
+    tags = {"t1": {"action": NFC_ACTION_DISARM, "name": "Phone", "requires_pin": False}}
     coord = _make_coordinator(tags, disarm_result=False)
 
     payload = await _scan(coord, "t1")

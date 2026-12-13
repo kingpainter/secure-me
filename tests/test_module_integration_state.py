@@ -10,6 +10,7 @@ Focus: Entity state changes, module internal state, mode transitions
 from __future__ import annotations
 
 import pytest
+from types import SimpleNamespace
 from unittest.mock import MagicMock, AsyncMock, patch
 from homeassistant.core import HomeAssistant
 
@@ -53,13 +54,18 @@ class TestModuleStateTracking:
 
     @pytest.mark.asyncio
     async def test_lock_arm_changes_state(self, mock_hass):
-        """Lock module changes state when armed."""
-        config = {"locks": ["lock.front"]}
+        """Lock module locks the door when armed (T-14: checks the service call)."""
+        config = {"locks": ["lock.front"], "lock_on_arm": True}
         module = LockModule(mock_hass, config)
         mock_hass.services.async_call.return_value = None
 
         result = await module.async_arm("away")
+
         assert result is True
+        mock_hass.services.async_call.assert_awaited_once()
+        args, kwargs = mock_hass.services.async_call.call_args
+        assert args[:2] == ("lock", "lock")
+        assert kwargs["target"] == {"entity_id": "lock.front"}
 
     @pytest.mark.asyncio
     async def test_lights_disarm_changes_state(self, mock_hass):
@@ -67,22 +73,40 @@ class TestModuleStateTracking:
         config = {"lights": ["light.living_room"]}
         module = LightsModule(mock_hass, config)
         mock_hass.services.async_call.return_value = None
+        mock_hass.states.get = MagicMock(
+            return_value=SimpleNamespace(state="off", attributes={})
+        )
+        module.backup_state("light.living_room")
 
         result = await module.async_disarm()
+
         assert result is True
+        args, kwargs = mock_hass.services.async_call.call_args
+        assert args[:2] == ("light", "turn_off")
+        assert kwargs["target"] == {"entity_id": "light.living_room"}
 
     @pytest.mark.asyncio
     async def test_climate_arm_changes_temperature(self, mock_hass):
         """Climate module changes temperature when armed."""
         config = {
-            "climate_entities": ["climate.thermostat"],
+            "climates": ["climate.thermostat"],
             "away_temperature": 16,
         }
         module = ClimateModule(mock_hass, config)
         mock_hass.services.async_call.return_value = None
+        mock_hass.states.get = MagicMock(
+            return_value=SimpleNamespace(
+                state="heat", attributes={"preset_modes": []}
+            )
+        )
 
         result = await module.async_arm("away")
+
         assert result is True
+        args, kwargs = mock_hass.services.async_call.call_args
+        assert args[:2] == ("climate", "set_temperature")
+        assert kwargs["service_data"] == {"temperature": 16}
+        assert kwargs["target"] == {"entity_id": "climate.thermostat"}
 
     @pytest.mark.asyncio
     async def test_siren_trigger_changes_state(self, mock_hass):

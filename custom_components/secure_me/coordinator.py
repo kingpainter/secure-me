@@ -1488,7 +1488,8 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
             action = tag_config.get("action")
             tag_name = tag_config.get("name", tag_id)
-            requires_pin = bool(tag_config.get("requires_pin", False))
+            # Fail-closed (B-5): a tag without the field needs a PIN.
+            requires_pin = bool(tag_config.get("requires_pin", True))
 
             pin_verified: bool | None = None
             pin_code: str | None = None
