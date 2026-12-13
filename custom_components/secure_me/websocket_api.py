@@ -14,7 +14,7 @@ This file just imports and registers them, and starts the notification
 dispatcher.
 """
 
-# VERSION = "2.3.1"
+# VERSION = "2.4.0"
 from __future__ import annotations
 
 import logging
@@ -82,6 +82,7 @@ from .ws_sensors import (
     ws_delete_zone,
     ws_get_alarm_state,
     ws_get_ha_nfc_tags,
+    ws_get_ha_users,
     ws_get_nfc_tags,
     ws_get_persons,
     ws_get_sensor_groups,
@@ -155,6 +156,7 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
     _register(ws_get_ha_nfc_tags)
     _register(ws_import_nfc_tag)
     _register(ws_get_persons)
+    _register(ws_get_ha_users)
     _register(ws_get_modules)
     _register(ws_save_module)
     _register(ws_get_module_entities)

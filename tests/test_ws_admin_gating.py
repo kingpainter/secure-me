@@ -1,6 +1,6 @@
 """Admin gating for websocket commands that must not be open to non-admin users.
 
-Covers the 23 read-only get_* commands and skip_delay. A non-admin caller must
+Covers the 24 read-only get_* commands and skip_delay. A non-admin caller must
 be rejected by require_admin before the handler body runs. An admin caller
 must pass the gate.
 """
@@ -39,6 +39,7 @@ PROTECTED_HANDLERS: list[tuple[str, str]] = [
     ("ws_sensors", "ws_get_nfc_tags"),
     ("ws_sensors", "ws_get_ha_nfc_tags"),
     ("ws_sensors", "ws_get_persons"),
+    ("ws_sensors", "ws_get_ha_users"),
 ]
 
 
@@ -66,12 +67,12 @@ class _Connection:
 
 
 def test_protected_list_is_complete() -> None:
-    """Guard against the list drifting: 23 get_* commands plus skip_delay."""
-    assert len(PROTECTED_HANDLERS) == 24
+    """Guard against the list drifting: 24 get_* commands plus skip_delay."""
+    assert len(PROTECTED_HANDLERS) == 25
     get_commands = [
         name for _, name in PROTECTED_HANDLERS if name.startswith("ws_get_")
     ]
-    assert len(get_commands) == 23
+    assert len(get_commands) == 24
 
 
 @pytest.mark.parametrize(("module_name", "handler_name"), PROTECTED_HANDLERS)

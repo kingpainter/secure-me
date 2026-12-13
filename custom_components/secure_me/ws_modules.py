@@ -1,6 +1,6 @@
 """WebSocket API — Module, Notification, Test and Presence commands for Secure Me."""
 
-# VERSION = "2.3.1"
+# VERSION = "2.4.0"
 from __future__ import annotations
 
 import asyncio

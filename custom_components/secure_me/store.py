@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.3.1"
+# VERSION = "2.4.0"
 import base64
 import concurrent.futures
 import logging
@@ -673,6 +673,15 @@ class SecureMeStore:
         if not target or not target.get("admin"):
             return False
         return not any(uid != user_id and u.get("admin") for uid, u in users.items())
+
+    def find_user_id_by_ha_user(
+        self, ha_user_id: str, exclude_user_id: str | None = None
+    ) -> str | None:
+        """Return the Secure Me user linked to a Home Assistant account, if any."""
+        for uid, user in self._data.get("users", {}).items():
+            if uid != exclude_user_id and user.get("ha_user_id") == ha_user_id:
+                return str(uid)
+        return None
 
     async def async_delete_user(self, user_id: str) -> bool:
         """Delete a user."""

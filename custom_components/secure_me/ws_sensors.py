@@ -1,6 +1,6 @@
 """WebSocket API — Sensor, Zone and User commands for Secure Me."""
 
-# VERSION = "2.3.1"
+# VERSION = "2.4.0"
 from __future__ import annotations
 
 import logging
@@ -397,6 +397,19 @@ async def ws_save_user(
     # Do NOT pass code_hashed=True from frontend - let store manage it
     config = dict(msg["config"])
     config.pop("code_hashed", None)  # strip any frontend-supplied flag
+    # Punkt 1.10, del 2: one Home Assistant account links to one Secure Me user.
+    if "ha_user_id" in config:
+        ha_user_id = config["ha_user_id"] or None
+        config["ha_user_id"] = ha_user_id
+        if ha_user_id and store.find_user_id_by_ha_user(
+            ha_user_id, exclude_user_id=user_id
+        ):
+            connection.send_error(
+                msg["id"],
+                "ha_user_taken",
+                "Den HA-bruger er allerede tilknyttet en anden bruger",
+            )
+            return
     await store.async_save_user(user_id, config)
 
     # Refresh Auto Actions v2's tracked-user set so person_entity edits take
@@ -441,6 +454,15 @@ async def ws_delete_user(
         )
         return
 
+    # Punkt 1.10, del 2: a user cannot delete the Secure Me account that is
+    # linked to the Home Assistant account making the request.
+    caller_id = getattr(connection.user, "id", None)
+    if caller_id and store.find_user_id_by_ha_user(caller_id) == msg["user_id"]:
+        connection.send_error(
+            msg["id"], "self_delete", "Du kan ikke slette din egen bruger"
+        )
+        return
+
     success = await store.async_delete_user(msg["user_id"])
 
     # Refresh Auto Actions v2's tracked-user set so removed users' trackers
@@ -457,6 +479,28 @@ async def ws_delete_user(
             manager.async_refresh_trackers()
 
     connection.send_result(msg["id"], {"success": success})
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/get_ha_users",
+    }
+)
+@require_admin
+@async_response
+async def ws_get_ha_users(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """List Home Assistant accounts that can be linked to a Secure Me user."""
+    users = await hass.auth.async_get_users()
+    accounts = [
+        {"id": user.id, "name": user.name or user.id, "is_admin": user.is_admin}
+        for user in users
+        if not user.system_generated and user.is_active
+    ]
+    connection.send_result(msg["id"], {"users": accounts})
 
 
 @websocket_command(

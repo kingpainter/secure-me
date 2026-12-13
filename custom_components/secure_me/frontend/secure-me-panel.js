@@ -1,6 +1,6 @@
 /**
  * Secure Me - Configuration Panel
- * VERSION: 2.3.1
+ * VERSION: 2.4.0
  *
  * Custom panel for Home Assistant using vanilla Custom Elements.
  * Uses HA CSS custom properties for theme compatibility.
@@ -8,7 +8,7 @@
  */
 
 const DOMAIN = "secure_me";
-const VERSION = "2.3.1";
+const VERSION = "2.4.0";
 
 // === Styles ===
 const panelStyles = `
@@ -1895,6 +1895,22 @@ class SecureMePanelCore extends HTMLElement {
           '</select>' +
         '</div>' +
 
+        // Koblet Home Assistant-konto (bruges til at forhindre selvsletning)
+        '<div class="form-group">' +
+          '<label class="form-label">Koblet Home Assistant-konto (valgfrit)</label>' +
+          '<select class="form-select" id="user-ha-account">' +
+            '<option value="">-- Ingen --</option>' +
+            (this._availableHaUsers || []).map(u =>
+              '<option value="' + u.id + '"' + (temp.ha_user_id === u.id ? ' selected' : '') + '>' +
+                String(u.name || u.id).replace(/&/g, '&amp;').replace(/</g, '&lt;') +
+              '</option>'
+            ).join('') +
+          '</select>' +
+          '<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">' +
+            'Brugeren kan ikke slette sig selv via panelet, så længe kontoen er koblet.' +
+          '</div>' +
+        '</div>' +
+
         // ── Notification Settings ──
         '<div style="border-top:1px solid var(--sm-border);margin:12px 0 8px;padding-top:12px">' +
           '<div style="font-size:13px;font-weight:600;color:var(--sm-text-secondary);margin-bottom:10px">' +
@@ -1940,6 +1956,15 @@ class SecureMePanelCore extends HTMLElement {
     '</div>';
   }
 
+  async _loadHaUsers() {
+    try {
+      const result = await this._callWS('get_ha_users');
+      this._availableHaUsers = result?.users || [];
+    } catch (e) {
+      this._availableHaUsers = [];
+    }
+  }
+
   async _saveUser() {
     const root = this.shadowRoot;
     const name        = root.querySelector('#user-name')?.value?.trim();
@@ -1947,6 +1972,7 @@ class SecureMePanelCore extends HTMLElement {
     const codeConfirm = root.querySelector('#user-code-confirm')?.value?.trim();
     const admin       = root.querySelector('#user-admin')?.checked || false;
     const personEntity = root.querySelector('#user-person-entity')?.value || null;
+    const haUserId     = root.querySelector('#user-ha-account')?.value || null;
     const isEdit      = !!this._tempConfig?._userId;
     const userId      = this._tempConfig?._userId || '';
 
@@ -1983,6 +2009,7 @@ class SecureMePanelCore extends HTMLElement {
         name,
         admin,
         person_entity: personEntity || null,
+        ha_user_id: haUserId,
         ...notificationSettings,
       };
       if (code) config.code = code;
@@ -2007,6 +2034,7 @@ class SecureMePanelCore extends HTMLElement {
         admin,
         nfc_tag: null,
         person_entity: personEntity || null,
+        ha_user_id: haUserId,
         ...notificationSettings,
       };
       const result = await this._callWS('save_user', { user_id: '', config });
@@ -2023,7 +2051,12 @@ class SecureMePanelCore extends HTMLElement {
 
   async _deleteUser(userId) {
     if (!await this._confirm('Denne bruger vil blive fjernet permanent.', 'Slet bruger?')) return;
-    await this._callWS('delete_user', { user_id: userId });
+    try {
+      await this._callWS('delete_user', { user_id: userId });
+    } catch (err) {
+      this._toast(err?.message || 'Kunne ikke slette bruger', 'error');
+      return;
+    }
     this._toast('Bruger slettet', 'success');
     await this._loadData();
   }
@@ -5896,6 +5929,7 @@ class SecureMePanelCore extends HTMLElement {
             this._availablePersons = result?.persons || [];
           } catch(e) { this._availablePersons = []; }
         }
+        await this._loadHaUsers();
         await this._loadNotifyServices();
         this._render();
       });
@@ -5909,6 +5943,7 @@ class SecureMePanelCore extends HTMLElement {
           name: existing.name || '',
           admin: existing.admin || false,
           person_entity: existing.person_entity || null,
+          ha_user_id: existing.ha_user_id || null,
           notification_settings: {
             notify_service:      existing.notify_service      ?? '',
             receive_critical:    existing.receive_critical    !== false,
@@ -5926,6 +5961,7 @@ class SecureMePanelCore extends HTMLElement {
             this._availablePersons = result?.persons || [];
           } catch(e) { this._availablePersons = []; }
         }
+        await this._loadHaUsers();
         await this._loadNotifyServices();
         this._render();
       });
