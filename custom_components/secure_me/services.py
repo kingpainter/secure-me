@@ -116,7 +116,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             _LOGGER.error("secure_me.arm_away: coordinator not ready")
             return
         code = call.data.get(ATTR_CODE)
-        if not coordinator.validate_code(code):
+        if not await coordinator.validate_code(code):
             _LOGGER.warning("secure_me.arm_away refused: invalid or missing code")
             return
         await coordinator.async_arm_away(
@@ -130,7 +130,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             _LOGGER.error("secure_me.arm_home: coordinator not ready")
             return
         code = call.data.get(ATTR_CODE)
-        if not coordinator.validate_code(code):
+        if not await coordinator.validate_code(code):
             _LOGGER.warning("secure_me.arm_home refused: invalid or missing code")
             return
         await coordinator.async_arm_home(
@@ -144,7 +144,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             _LOGGER.error("secure_me.arm_night: coordinator not ready")
             return
         code = call.data.get(ATTR_CODE)
-        if not coordinator.validate_code(code):
+        if not await coordinator.validate_code(code):
             _LOGGER.warning("secure_me.arm_night refused: invalid or missing code")
             return
         await coordinator.async_arm_night(
@@ -158,7 +158,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             _LOGGER.error("secure_me.arm_vacation: coordinator not ready")
             return
         code = call.data.get(ATTR_CODE)
-        if not coordinator.validate_code(code):
+        if not await coordinator.validate_code(code):
             _LOGGER.warning("secure_me.arm_vacation refused: invalid or missing code")
             return
         await coordinator.async_arm_vacation(
@@ -172,7 +172,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             _LOGGER.error("secure_me.arm_home_alone: coordinator not ready")
             return
         code = call.data.get(ATTR_CODE)
-        if not coordinator.validate_code(code):
+        if not await coordinator.validate_code(code):
             _LOGGER.warning("secure_me.arm_home_alone refused: invalid or missing code")
             return
         await coordinator.async_arm_home_alone(
@@ -219,11 +219,11 @@ def async_register_services(hass: HomeAssistant) -> None:
         # behaviour manually via the calling user's HA permissions.
         if call.context.user_id:
             user = await hass.auth.async_get_user(call.context.user_id)
-            if user is not None and not user.is_admin:
+            if user is None or not user.is_admin:
                 _LOGGER.warning(
                     "secure_me.%s rejected -- user '%s' is not a HA admin",
                     SERVICE_ENABLE_MODULE if enabled else SERVICE_DISABLE_MODULE,
-                    user.name,
+                    call.context.user_id,
                 )
                 return
         module_id = call.data[ATTR_MODULE_ID]

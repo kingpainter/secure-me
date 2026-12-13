@@ -101,7 +101,7 @@ async def ws_arm_away(
             return
 
     code = msg.get("code")
-    if not coordinator.validate_code(code):
+    if not await coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
     success = await coordinator.async_arm_away(code=code)
@@ -154,7 +154,7 @@ async def ws_arm_home(
             return
 
     code = msg.get("code")
-    if not coordinator.validate_code(code):
+    if not await coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
     success = await coordinator.async_arm_home(code=code)
@@ -207,7 +207,7 @@ async def ws_arm_night(
             return
 
     code = msg.get("code")
-    if not coordinator.validate_code(code):
+    if not await coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
     success = await coordinator.async_arm_night(code=code)
@@ -253,7 +253,7 @@ async def ws_arm_vacation(
             return
 
     code = msg.get("code")
-    if not coordinator.validate_code(code):
+    if not await coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
     success = await coordinator.async_arm_vacation(code=code)
@@ -299,7 +299,7 @@ async def ws_arm_home_alone(
             return
 
     code = msg.get("code")
-    if not coordinator.validate_code(code):
+    if not await coordinator.validate_code(code):
         connection.send_error(msg["id"], "invalid_code", "Invalid code")
         return
     success = await coordinator.async_arm_home_alone(code=code)

@@ -629,7 +629,7 @@ class ZoneManager:
         # state change. The actual flap-detection happens in
         # async_sensor_state_changed where we have access to old_state.
         if state.state in ("unavailable", "unknown"):
-            _LOGGER.debug(
+            _LOGGER.error(
                 "Sensor %s is %s while monitoring active -- treating as closed",
                 entity_id,
                 state.state,

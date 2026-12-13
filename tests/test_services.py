@@ -21,15 +21,14 @@ fakes -- not mirrors of services.py's own logic, just data-layer stand-ins.
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 
-import pytest
-
+from custom_components.secure_me.const import DOMAIN
 from custom_components.secure_me.services import (
     async_register_services,
     async_unregister_services,
 )
-from custom_components.secure_me.const import DOMAIN
 
 
 class FakeServicesCoordinator:
@@ -39,7 +38,7 @@ class FakeServicesCoordinator:
         self.calls: list[tuple] = []
         self.module_configs: dict[str, dict] = {}
 
-    def validate_code(self, code):
+    async def validate_code(self, code):
         # Only "1234" is a valid code in these tests (B-2: arm services check it)
         return code == "1234"
 
@@ -113,17 +112,28 @@ def _wire(hass, coordinator=None, store=None):
 # Registration / unregistration
 # -----------------------------------------------------------------------------
 
+
 class TestRegistration:
     @pytest.mark.asyncio
     async def test_all_ten_services_registered(self, hass):
         async_register_services(hass)
 
         expected = [
-            "arm_away", "arm_home", "arm_night", "arm_vacation", "arm_home_alone",
-            "disarm", "trigger", "run_test", "enable_module", "disable_module",
+            "arm_away",
+            "arm_home",
+            "arm_night",
+            "arm_vacation",
+            "arm_home_alone",
+            "disarm",
+            "trigger",
+            "run_test",
+            "enable_module",
+            "disable_module",
         ]
         for service in expected:
-            assert hass.services.has_service(DOMAIN, service), f"{service} not registered"
+            assert hass.services.has_service(DOMAIN, service), (
+                f"{service} not registered"
+            )
 
     @pytest.mark.asyncio
     async def test_unregister_removes_all_services(self, hass):
@@ -131,8 +141,16 @@ class TestRegistration:
         async_unregister_services(hass)
 
         for service in (
-            "arm_away", "arm_home", "arm_night", "arm_vacation", "arm_home_alone",
-            "disarm", "trigger", "run_test", "enable_module", "disable_module",
+            "arm_away",
+            "arm_home",
+            "arm_night",
+            "arm_vacation",
+            "arm_home_alone",
+            "disarm",
+            "trigger",
+            "run_test",
+            "enable_module",
+            "disable_module",
         ):
             assert not hass.services.has_service(DOMAIN, service)
 
@@ -146,22 +164,29 @@ class TestRegistration:
 # Arm services -- all five share the same schema and argument shape
 # -----------------------------------------------------------------------------
 
+
 class TestArmServices:
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("service,method_name", [
-        ("arm_away", "arm_away"),
-        ("arm_home", "arm_home"),
-        ("arm_night", "arm_night"),
-        ("arm_vacation", "arm_vacation"),
-        ("arm_home_alone", "arm_home_alone"),
-    ])
-    async def test_arm_service_calls_matching_coordinator_method(self, hass, service, method_name):
+    @pytest.mark.parametrize(
+        "service,method_name",
+        [
+            ("arm_away", "arm_away"),
+            ("arm_home", "arm_home"),
+            ("arm_night", "arm_night"),
+            ("arm_vacation", "arm_vacation"),
+            ("arm_home_alone", "arm_home_alone"),
+        ],
+    )
+    async def test_arm_service_calls_matching_coordinator_method(
+        self, hass, service, method_name
+    ):
         coordinator = FakeServicesCoordinator()
         _wire(hass, coordinator=coordinator)
         async_register_services(hass)
 
         await hass.services.async_call(
-            DOMAIN, service,
+            DOMAIN,
+            service,
             {"code": "1234", "skip_delay": True},
             blocking=True,
         )
@@ -209,6 +234,7 @@ class TestArmServices:
 # Disarm -- code is Required, not Optional
 # -----------------------------------------------------------------------------
 
+
 class TestDisarmService:
     @pytest.mark.asyncio
     async def test_disarm_calls_coordinator_with_code(self, hass):
@@ -216,7 +242,9 @@ class TestDisarmService:
         _wire(hass, coordinator=coordinator)
         async_register_services(hass)
 
-        await hass.services.async_call(DOMAIN, "disarm", {"code": "1234"}, blocking=True)
+        await hass.services.async_call(
+            DOMAIN, "disarm", {"code": "1234"}, blocking=True
+        )
 
         assert coordinator.calls == [("disarm", "1234")]
 
@@ -238,6 +266,7 @@ class TestDisarmService:
 # -----------------------------------------------------------------------------
 # Trigger
 # -----------------------------------------------------------------------------
+
 
 class TestTriggerService:
     @pytest.mark.asyncio
@@ -266,6 +295,7 @@ class TestTriggerService:
 # -----------------------------------------------------------------------------
 # Run test -- test_type must be one of quick/standard/full
 # -----------------------------------------------------------------------------
+
 
 class TestRunTestService:
     @pytest.mark.asyncio
@@ -321,6 +351,7 @@ class TestRunTestService:
 # enable_module / disable_module
 # -----------------------------------------------------------------------------
 
+
 class TestModuleEnableDisable:
     @pytest.mark.asyncio
     async def test_enable_module_saves_and_updates_coordinator(self, hass):
@@ -360,7 +391,9 @@ class TestModuleEnableDisable:
         async_register_services(hass)
 
         events = []
-        hass.bus.async_listen("secure_me_module_enabled", lambda e: events.append(e.data))
+        hass.bus.async_listen(
+            "secure_me_module_enabled", lambda e: events.append(e.data)
+        )
 
         await hass.services.async_call(
             DOMAIN, "enable_module", {"module_id": "camera"}, blocking=True
@@ -381,7 +414,10 @@ class TestModuleEnableDisable:
 
         with pytest.raises(Exception):
             await hass.services.async_call(
-                DOMAIN, "enable_module", {"module_id": "not_a_real_module"}, blocking=True
+                DOMAIN,
+                "enable_module",
+                {"module_id": "not_a_real_module"},
+                blocking=True,
             )
 
         assert store.saved == []

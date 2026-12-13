@@ -88,58 +88,58 @@ def _make_coordinator(code: str = "1234", store_result=None):
     coord.store = MagicMock()
     # A code is required only when some user has one (every code belongs to a user).
     coord.store.has_code_users.return_value = bool(code)
-    coord.store.authenticate_user.return_value = store_result
+    coord.store.async_authenticate_user = AsyncMock(return_value=store_result)
     coord.code_limiter = _limiter(FakeClock())
     return coord
 
 
-def test_wrong_codes_lock_out_even_a_correct_code():
+async def test_wrong_codes_lock_out_even_a_correct_code():
     coord = _make_coordinator(store_result=None)
     for _ in range(3):
-        assert coord.validate_code("0000") is False
+        assert await coord.validate_code("0000") is False
     # Locked: the store is not consulted at all on further attempts.
-    coord.store.authenticate_user.return_value = {"name": "Flemming"}
-    calls_before = coord.store.authenticate_user.call_count
-    assert coord.validate_code("1234") is False
-    assert coord.store.authenticate_user.call_count == calls_before
+    coord.store.async_authenticate_user.return_value = {"name": "Flemming"}
+    calls_before = coord.store.async_authenticate_user.call_count
+    assert await coord.validate_code("1234") is False
+    assert coord.store.async_authenticate_user.call_count == calls_before
 
 
-def test_lockout_announced_once():
+async def test_lockout_announced_once():
     coord = _make_coordinator(store_result=None)
     for _ in range(3):
-        coord.validate_code("0000")
-    coord.validate_code("0000")  # refused, must not announce again
+        await coord.validate_code("0000")
+    await coord.validate_code("0000")  # refused, must not announce again
     fired = [c for c in coord.hass.bus.async_fire.call_args_list]
     assert len(fired) == 1
     assert fired[0][0][0] == EVENT_CODE_LOCKED
 
 
-def test_success_before_lockout_resets_count():
+async def test_success_before_lockout_resets_count():
     coord = _make_coordinator(store_result=None)
-    coord.validate_code("0000")
-    coord.validate_code("0000")
-    coord.store.authenticate_user.return_value = {"name": "Flemming"}
-    assert coord.validate_code("1234") is True
-    coord.store.authenticate_user.return_value = None
-    coord.validate_code("0000")
-    coord.validate_code("0000")
+    await coord.validate_code("0000")
+    await coord.validate_code("0000")
+    coord.store.async_authenticate_user.return_value = {"name": "Flemming"}
+    assert await coord.validate_code("1234") is True
+    coord.store.async_authenticate_user.return_value = None
+    await coord.validate_code("0000")
+    await coord.validate_code("0000")
     assert coord.code_limiter.allow_attempt()
 
 
-def test_empty_code_is_not_counted():
+async def test_empty_code_is_not_counted():
     coord = _make_coordinator(store_result=None)
     for _ in range(10):
-        assert coord.validate_code(None) is False
+        assert await coord.validate_code(None) is False
     assert coord.code_limiter.allow_attempt()
-    coord.store.authenticate_user.assert_not_called()
+    coord.store.async_authenticate_user.assert_not_called()
 
 
-def test_no_code_users_refuses_every_check():
+async def test_no_code_users_refuses_every_check():
     """B-1: a code is always required, so with no code users every check is refused."""
     coord = _make_coordinator(code="")
     for _ in range(10):
-        assert coord.validate_code("anything") is False
-    assert coord.validate_code(None) is False
+        assert await coord.validate_code("anything") is False
+    assert await coord.validate_code(None) is False
 
 
 # ── async_disarm: lockout vs. trusted tags ──────────────────────────────────

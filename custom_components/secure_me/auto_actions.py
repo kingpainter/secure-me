@@ -765,9 +765,10 @@ class AutoActionsManager(BaseEngine):
                 failed.append(lock_entity)
 
         if failed:
+            _LOGGER.warning("AutoActions lock: could not lock %s", ", ".join(failed))
             return (
-                False,
-                f"locked {len(locked)}, failed {len(failed)}: {', '.join(failed)}",
+                True,
+                f"warning: locked {len(locked)}, failed {len(failed)}: {', '.join(failed)}",
             )
         return True, f"locked {len(locked)}: {', '.join(locked)}"
 

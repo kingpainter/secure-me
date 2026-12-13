@@ -1112,49 +1112,51 @@ async def ws_quick_test_lights(
         for light in lights_module.lights:
             lights_module.backup_state(light)
 
-        for color in ([255, 0, 0], [0, 0, 255], [255, 0, 0], [0, 0, 255]):
+        try:
+            for color in ([255, 0, 0], [0, 0, 255], [255, 0, 0], [0, 0, 255]):
+                await hass.services.async_call(
+                    "light",
+                    "turn_on",
+                    service_data={"brightness": 255, "rgb_color": color},
+                    target={"entity_id": lights_module.lights},
+                    blocking=True,
+                )
+                await asyncio.sleep(0.5)
+
             await hass.services.async_call(
                 "light",
-                "turn_on",
-                service_data={"brightness": 255, "rgb_color": color},
+                "turn_off",
                 target={"entity_id": lights_module.lights},
                 blocking=True,
             )
-            await asyncio.sleep(0.5)
 
-        await hass.services.async_call(
-            "light",
-            "turn_off",
-            target={"entity_id": lights_module.lights},
-            blocking=True,
-        )
-
-        # Restore original states
-        for light in lights_module.lights:
-            backup = lights_module.get_backup_state(light)
-            if backup:
-                if backup["state"] == "on":
-                    attrs = backup.get("attributes", {})
-                    svc_data = {
-                        k: attrs[k]
-                        for k in ("brightness", "rgb_color", "color_temp")
-                        if k in attrs
-                    }
-                    await hass.services.async_call(
-                        "light",
-                        "turn_on",
-                        service_data=svc_data or None,
-                        target={"entity_id": light},
-                        blocking=True,
-                    )
-                else:
-                    await hass.services.async_call(
-                        "light",
-                        "turn_off",
-                        target={"entity_id": light},
-                        blocking=True,
-                    )
-            tested.append(light)
+        finally:
+            # Restore original states
+            for light in lights_module.lights:
+                backup = lights_module.get_backup_state(light)
+                if backup:
+                    if backup["state"] == "on":
+                        attrs = backup.get("attributes", {})
+                        svc_data = {
+                            k: attrs[k]
+                            for k in ("brightness", "rgb_color", "color_temp")
+                            if k in attrs
+                        }
+                        await hass.services.async_call(
+                            "light",
+                            "turn_on",
+                            service_data=svc_data or None,
+                            target={"entity_id": light},
+                            blocking=True,
+                        )
+                    else:
+                        await hass.services.async_call(
+                            "light",
+                            "turn_off",
+                            target={"entity_id": light},
+                            blocking=True,
+                        )
+                tested.append(light)
 
         lights_module.clear_backup()
 

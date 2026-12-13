@@ -66,13 +66,18 @@ class CameraModule(AlarmModule):
             "Camera module: POE OFF - turning on, waiting %ds in background",
             self.poe_delay,
         )
-        for switch in self.poe_switches:
-            await self.async_call_service_with_retry(
-                "switch",
-                "turn_on",
-                target={"entity_id": switch},
-                action=f"poe_on:{switch}",
+        # 3.5 (B-18): switches start in parallel, not one after another.
+        await asyncio.gather(
+            *(
+                self.async_call_service_with_retry(
+                    "switch",
+                    "turn_on",
+                    target={"entity_id": switch},
+                    action=f"poe_on:{switch}",
+                )
+                for switch in self.poe_switches
             )
+        )
         self._cancel_post_arm_task()
         self._post_arm_task = asyncio.create_task(self._async_finish_poe_arm())
         return True

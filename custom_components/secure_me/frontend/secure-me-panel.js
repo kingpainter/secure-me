@@ -35,6 +35,14 @@ const panelStyles = `
     --sm-text-tertiary:  var(--disabled-text-color,  rgba(148,163,184,0.55));
     --sm-border: var(--divider-color, rgba(148,163,184,0.12));
     --sm-card-radius: 18px;
+    /* F-16: variables used by the panel but never defined */
+    --sm-bg2:      var(--sm-surface);
+    --sm-card-bg:  var(--sm-surface);
+    --sm-primary:  var(--sm-blue);
+    --sm-red:      #ef4444;
+    --sm-red-dim:  rgba(239,68,68,0.12);
+    --sm-success:  #22c55e;
+    --sm-text-dim: var(--sm-text-secondary);
     display: flex; flex-direction: column;
     font-family: 'DM Sans', var(--paper-font-body1_-_font-family, sans-serif);
     background: var(--sm-bg); color: var(--sm-text);
@@ -374,7 +382,7 @@ class SecureMePanelCore extends HTMLElement {
     const textEl = root.getElementById("shell-status-text");
     if (!pill) return;
     const state = this._alarmState || "disarmed";
-    const cd = this._armingCountdown;
+    const cd = this._alarmCountdown;  // F-7: was _armingCountdown, which is never set
     let cls = "disarmed", label = "Deaktiveret";
     if      (state === "armed_away")       { cls = "armed";    label = "Tilkoblet Borte"; }
     else if (state === "armed_home")       { cls = "armed";    label = "Tilkoblet Hjemme"; }
@@ -617,7 +625,14 @@ class SecureMePanelCore extends HTMLElement {
     // - Other remote HA cloud URLs
     // Local connections are typically: ws://localhost:8123/api/websocket or similar
     
-    return url.includes("nabu.casa") || url.includes("cloud") || !url.includes("localhost") && !url.includes("127.0.0.1");
+    // F-6: a LAN address is local. Unknown or cloud addresses fail closed (PIN required).
+    if (!url) return true;
+    let host = "";
+    try { host = new URL(url).hostname; } catch (_) { return true; }
+    if (host.endsWith("nabu.casa") || url.includes("cloud")) return true;
+    if (host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".local")) return false;
+    if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false;
+    return true;
   }
 
   async _callWS(type, data = {}) {
@@ -716,6 +731,8 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _loadTestingData() {
+    // F-5: remember the old health data, so a change can be detected
+    const healthBefore = JSON.stringify(this._data.health ?? null);
     const [health, testResults, scheduledTests] = await Promise.all([
       this._callWS("get_health_summary"),
       this._callWS("get_test_results"),
@@ -724,8 +741,9 @@ class SecureMePanelCore extends HTMLElement {
     if (health) this._data.health = health;
     if (testResults) this._data.testResults = testResults.results || [];
     if (scheduledTests) this._data.scheduledTests = scheduledTests.scheduled_tests || {};
-    // Only re-render if user is already on the testing tab
-    if (this._activeTab === "testing") this._queueRender();
+    // Re-render on the testing tab, or anywhere the module status changed
+    const healthChanged = JSON.stringify(this._data.health ?? null) !== healthBefore;
+    if (this._activeTab === "testing" || healthChanged) this._queueRender();
   }
 
   async _loadSpecialData() {
@@ -972,7 +990,9 @@ class SecureMePanelCore extends HTMLElement {
       okBtn.textContent = "OK";
       okBtn.style.cssText = "padding:8px 16px;";
 
+      // F-9: every exit path (button, overlay click, Escape) removes the key listener
       const cleanup = (result) => {
+        document.removeEventListener("keydown", onKey);
         overlay.remove();
         resolve(result);
       };
@@ -982,15 +1002,10 @@ class SecureMePanelCore extends HTMLElement {
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) cleanup(false);
       });
-      // ESC = cancel
+      // ESC = cancel. Enter is not bound here: focus starts on Annuller, so
+      // Enter only activates the focused button (F-9).
       const onKey = (e) => {
-        if (e.key === "Escape") {
-          document.removeEventListener("keydown", onKey);
-          cleanup(false);
-        } else if (e.key === "Enter") {
-          document.removeEventListener("keydown", onKey);
-          cleanup(true);
-        }
+        if (e.key === "Escape") cleanup(false);
       };
       document.addEventListener("keydown", onKey);
 
@@ -998,7 +1013,7 @@ class SecureMePanelCore extends HTMLElement {
       dialog.append(titleEl, msgEl, btnRow);
       overlay.appendChild(dialog);
       root.appendChild(overlay);
-      okBtn.focus();
+      cancelBtn.focus();
     });
   }
 
@@ -3390,6 +3405,11 @@ class SecureMePanelCore extends HTMLElement {
     const testId      = this._schedTemp?._id || '';
 
     if (!name) { this._toast('Indtast et navn.', 'warning'); return; }
+    // F-4: block double-submit and declare the button once for both branches
+    if (this._schedSaving) return;
+    this._schedSaving = true;
+    const saveBtn = root.querySelector("[data-action='save-sched-test']");
+    if (saveBtn) { saveBtn.disabled = true; }
 
     const schedule = { mode, hour, minute };
     if (mode === 'weekly')   schedule.weekday        = weekday;
@@ -3402,8 +3422,12 @@ class SecureMePanelCore extends HTMLElement {
       last_result: this._schedTemp?.last_result || null,
     };
 
-    const result = await this._callWS('save_scheduled_test', { test_id: testId, config });
-    this._schedSaving = false;
+    let result;
+    try {
+      result = await this._callWS('save_scheduled_test', { test_id: testId, config });
+    } finally {
+      this._schedSaving = false;
+    }
     if (result?.success) {
       this._showDialog = null;
       this._schedTemp  = null;
@@ -3935,6 +3959,7 @@ class SecureMePanelCore extends HTMLElement {
   _cancelDialog() {
     this._showDialog = null;
     this._tempConfig = null;
+    this._schedTemp = null;
     this._render();
   }
 
@@ -5112,14 +5137,17 @@ class SecureMePanelCore extends HTMLElement {
       this._callWS('save_speaker_profiles', { profiles: this._tempConfig.speaker_profiles || [] }),
     ]);
 
-    if (result && result.success !== false) {
+    // F-10: report success only when both the TTS config and the profiles were saved
+    const profilesOk = spResult && spResult.success !== false;
+    if (result && result.success !== false && profilesOk) {
       this._speakerProfiles = this._tempConfig.speaker_profiles || [];
       this._showDialog = null;
       this._tempConfig = null;
       await this._loadData();
       this._toast('TTS-konfiguration gemt!', 'success');
     } else {
-      this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error');
+      const err = result?.error || spResult?.error || 'Ukendt fejl';
+      this._toast('Kunne ikke gemme: ' + err, 'error');
     }
   }
 
@@ -5667,17 +5695,7 @@ class SecureMePanelCore extends HTMLElement {
       });
     });
 
-    root.querySelectorAll("[data-action='close-sched-dialog']").forEach(btn => {
-      btn.addEventListener("click", () => {
-        this._showDialog = null;
-        this._schedTemp = null;
-        this._render();
-      });
-    });
 
-    root.querySelectorAll("[data-action='save-sched-test']").forEach(btn => {
-      btn.addEventListener("click", () => this._saveSchedTest());
-    });
 
     root.querySelectorAll("[data-action='toggle-test-desc']").forEach(el => {
       el.addEventListener("click", () => {
@@ -6035,10 +6053,6 @@ class SecureMePanelCore extends HTMLElement {
       btn.addEventListener("click", () => this._openCameraConfig());
     });
     
-    // Close/cancel dialog
-    root.querySelectorAll("[data-action='close-dialog'], [data-action='cancel-dialog']").forEach(btn => {
-      btn.addEventListener("click", () => this._cancelDialog());
-    });
     
     // Add camera button
     root.querySelectorAll("[data-action='add-camera']").forEach(btn => {

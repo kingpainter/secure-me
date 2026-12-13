@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceNotFound, ServiceValidationError
 
 from ..const import (
     DEFAULT_RETRY_BACKOFF,
@@ -133,6 +134,24 @@ class AlarmModule(ABC):
                 self._on_success(action)
                 return True
 
+            except (
+                ServiceNotFound,
+                ServiceValidationError,
+                ValueError,
+                TypeError,
+            ) as err:
+                # B-21: permanent errors (unknown service, bad data) will not
+                # succeed on retry, so fail now instead of waiting.
+                # Log the class name: formatting HA exceptions can need a running
+                # hass context (translations), which must not break the retry path.
+                _LOGGER.error(
+                    "%s: %s failed (not retried): %s",
+                    self.module_name,
+                    action,
+                    type(err).__name__,
+                )
+                self._on_failure(action)
+                return False
             except Exception as err:
                 _LOGGER.warning(
                     "%s: %s failed (attempt %d/%d): %s",

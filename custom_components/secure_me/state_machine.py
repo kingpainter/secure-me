@@ -237,6 +237,9 @@ class AlarmStateMachine:
 
             # Apply the target state via the same path as natural completion.
             await self._set_state(target)
+            # 3.2 (B-11): a skipped entry delay also starts the auto-reset timer
+            if target == STATE_ALARM_TRIGGERED:
+                self._start_trigger_reset()
             return True
 
     async def _countdown_timer(self, target_state: str, duration: int) -> None:
@@ -250,9 +253,15 @@ class AlarmStateMachine:
                 await asyncio.sleep(1)
                 self._countdown -= 1
             _LOGGER.info("Countdown finished, transitioning to %s", target_state)
-            self._countdown = 0
-            self._target_state = None
-            await self._set_state(target_state)
+            # 3.3: the completion is a state transition, so it runs under the lock.
+            # Cancelling this task while it waits for the lock is safe.
+            async with self._transition_lock:
+                self._countdown = 0
+                self._target_state = None
+                await self._set_state(target_state)
+                # 3.2 (B-11): a countdown that ends in triggered auto-resets too
+                if target_state == STATE_ALARM_TRIGGERED:
+                    self._start_trigger_reset()
         except asyncio.CancelledError:
             _LOGGER.info("Countdown cancelled")
             self._countdown = 0
@@ -303,6 +312,15 @@ class AlarmStateMachine:
                 _LOGGER.warning(
                     "Cannot arm - already armed in state %s", self._current_state
                 )
+                return False
+            # 3.1 (B-4): an arm request must not cancel a running exit or entry
+            # countdown, and must not overwrite a triggered alarm.
+            if self._current_state in (
+                STATE_ALARM_ARMING,
+                STATE_ALARM_PENDING,
+                STATE_ALARM_TRIGGERED,
+            ):
+                _LOGGER.warning("Arm ignored while %s", self._current_state)
                 return False
             await self._cancel_countdown()
             if skip_delay or self._exit_delay == 0:
@@ -381,6 +399,14 @@ class AlarmStateMachine:
             await self._trigger_alarm_locked(f"zone_{zone_type}")
             return True
 
+    def _start_trigger_reset(self) -> None:
+        """Start the auto-reset timer for the triggered state (B-11)."""
+        if self._trigger_time <= 0:
+            return
+        if self._trigger_reset_task and not self._trigger_reset_task.done():
+            self._trigger_reset_task.cancel()
+        self._trigger_reset_task = asyncio.create_task(self._trigger_reset_timer())
+
     async def _trigger_alarm_locked(self, source: str) -> bool:
         """Trigger alarm immediately. Caller must already hold _transition_lock."""
         if self._current_state == STATE_ALARM_TRIGGERED:
@@ -392,8 +418,7 @@ class AlarmStateMachine:
         await self._set_state(STATE_ALARM_TRIGGERED)
 
         # EDGE CASE FIX: Auto-reset after trigger_time (was TODO in v0.3.x)
-        if self._trigger_time > 0:
-            self._trigger_reset_task = asyncio.create_task(self._trigger_reset_timer())
+        self._start_trigger_reset()
 
         return True
 

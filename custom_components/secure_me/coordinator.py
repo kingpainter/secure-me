@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import UTC, timedelta
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -196,11 +196,14 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
         from datetime import datetime
 
+        from homeassistant.util import dt as dt_util
+
         scheduled = self.store.get_scheduled_tests()
         if not scheduled:
             return
 
-        now_dt = datetime.now(UTC)
+        # 3.8 (B-15): schedules are local wall-clock times, not UTC.
+        now_dt = dt_util.now()
         weekday = now_dt.weekday()  # 0=Mon, 6=Sun
         hour = now_dt.hour
         minute = now_dt.minute
@@ -223,7 +226,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             if last_run:
                 try:
                     last_dt = datetime.strptime(last_run, "%Y-%m-%d %H:%M:%S").replace(
-                        tzinfo=UTC
+                        tzinfo=now_dt.tzinfo
                     )
                     if (now_dt - last_dt).total_seconds() < 60:
                         continue
@@ -237,7 +240,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             elif mode == "interval":
                 interval_weeks = schedule.get("interval_weeks", 1)
                 # Calculate weeks since epoch, compare modulo interval
-                epoch = datetime(2024, 1, 7, tzinfo=UTC)  # a Sunday
+                epoch = datetime(2024, 1, 7, tzinfo=now_dt.tzinfo)  # a Sunday
                 weeks_since = (now_dt - epoch).days // 7
                 should_run = (weeks_since % interval_weeks == 0) and (weekday == 6)
             elif mode == "daily":
@@ -728,7 +731,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         """A code is always required (B-1). With no code users, every check is refused."""
         return True
 
-    def validate_code(self, code: str | None) -> bool:
+    async def validate_code(self, code: str | None) -> bool:
         """Validate code against the users in the store (bcrypt).
 
         Failed checks are counted by code_limiter. While it is locked out,
@@ -743,7 +746,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         if store is None:
             _LOGGER.warning("Code check refused: store not loaded")
             return False
-        ok = store.authenticate_user(code) is not None
+        ok = (await store.async_authenticate_user(code)) is not None
         self.record_code_result(ok)
         return ok
 
@@ -787,6 +790,19 @@ class SecureMeCoordinator(DataUpdateCoordinator):
                 user_id: str = result[0]
                 return user_id
         return None
+
+    async def identify(self, code: str | None) -> tuple[str, str | None]:
+        """Return (name, user_id) for a code in one bcrypt pass (B-8).
+
+        Replaces the separate identify_user() + identify_user_id() calls, which
+        ran the same bcrypt check twice per arm or disarm.
+        """
+        if code and getattr(self, "store", None):
+            result = await self.store.async_authenticate_user_with_id(code)
+            if result:
+                uid, user = result
+                return (user.get("name") or "user", uid)
+        return ("user", None)
 
     async def async_restore_state(
         self,
@@ -934,8 +950,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
         success = await self.state_machine.arm_away(skip_delay)
         if success:
-            self._armed_by = self.identify_user(code)
-            self._armed_by_id = self.identify_user_id(code)
+            self._armed_by, self._armed_by_id = await self.identify(code)
             # v1.4.3: Record the bypass list for attribute exposure
             self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_away()
@@ -982,8 +997,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             return False
         success = await self.state_machine.arm_home(skip_delay)
         if success:
-            self._armed_by = self.identify_user(code)
-            self._armed_by_id = self.identify_user_id(code)
+            self._armed_by, self._armed_by_id = await self.identify(code)
             self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_home()
         else:
@@ -1028,8 +1042,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             return False
         success = await self.state_machine.arm_night(skip_delay)
         if success:
-            self._armed_by = self.identify_user(code)
-            self._armed_by_id = self.identify_user_id(code)
+            self._armed_by, self._armed_by_id = await self.identify(code)
             self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_night()
         else:
@@ -1074,8 +1087,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             return False
         success = await self.state_machine.arm_vacation(skip_delay)
         if success:
-            self._armed_by = self.identify_user(code)
-            self._armed_by_id = self.identify_user_id(code)
+            self._armed_by, self._armed_by_id = await self.identify(code)
             self._bypassed_sensors = list(bypassed)
             await self._execute_modules_arm_away()
         else:
@@ -1120,8 +1132,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             return False
         success = await self.state_machine.arm_home_alone(skip_delay)
         if success:
-            self._armed_by = self.identify_user(code)
-            self._armed_by_id = self.identify_user_id(code)
+            self._armed_by, self._armed_by_id = await self.identify(code)
             self._bypassed_sensors = list(bypassed)
             # Activate cameras on arm — same as away mode
             await self._execute_modules_arm_away()
@@ -1152,7 +1163,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         but service-call paths bypass that layer entirely.
         """
         _LOGGER.info("Disarming alarm")
-        if not skip_code and not self.validate_code(code):
+        if not skip_code and not await self.validate_code(code):
             _LOGGER.warning("Invalid code provided for disarm")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -1168,8 +1179,7 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             success = await self.state_machine.disarm()
 
         if success:
-            self._disarmed_by = self.identify_user(code)
-            self._disarmed_by_id = self.identify_user_id(code)
+            self._disarmed_by, self._disarmed_by_id = await self.identify(code)
             # v1.4.3: Clear bypassed sensors on disarm
             self._bypassed_sensors = []
             self.zone_manager.stop_monitoring()

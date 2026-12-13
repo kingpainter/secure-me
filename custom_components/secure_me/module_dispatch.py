@@ -248,6 +248,10 @@ class ModuleDispatcher:
     async def execute_arm_night(self) -> None:
         await self._dispatch("arm_night", lambda m: m.async_arm("night"))
 
+    async def execute_arm(self, mode: str) -> None:
+        """Arm modules in the given mode (B-14: vacation and home_alone get their own mode)."""
+        await self._dispatch(f"arm_{mode}", lambda m: m.async_arm(mode))
+
     async def execute_disarm(self) -> None:
         await self._dispatch("disarm", lambda m: m.async_disarm())
 

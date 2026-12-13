@@ -214,7 +214,7 @@ class SecureMeAlarmPanel(
         Coordinator also re-validates as defense in depth.
         """
         _LOGGER.info("Alarm panel: Disarm requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Disarm rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -233,7 +233,7 @@ class SecureMeAlarmPanel(
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         """Send arm away command."""
         _LOGGER.info("Alarm panel: Arm away requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Arm away rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -248,7 +248,7 @@ class SecureMeAlarmPanel(
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
         """Send arm home command."""
         _LOGGER.info("Alarm panel: Arm home requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Arm home rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -263,7 +263,7 @@ class SecureMeAlarmPanel(
     async def async_alarm_arm_night(self, code: str | None = None) -> None:
         """Send arm night command."""
         _LOGGER.info("Alarm panel: Arm night requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Arm night rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -282,7 +282,7 @@ class SecureMeAlarmPanel(
         Previously this was async_alarm_arm_custom_bypass.
         """
         _LOGGER.info("Alarm panel: Arm vacation requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Arm vacation rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -297,7 +297,7 @@ class SecureMeAlarmPanel(
     async def async_alarm_arm_home_alone(self, code: str | None = None) -> None:
         """Send arm home alone command."""
         _LOGGER.info("Alarm panel: Arm home alone requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Arm home alone rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,
@@ -319,7 +319,7 @@ class SecureMeAlarmPanel(
         no PIN at all. Now consistent with the rest of this class.
         """
         _LOGGER.warning("Alarm panel: Trigger requested")
-        if not self.coordinator.validate_code(code):
+        if not await self.coordinator.validate_code(code):
             _LOGGER.warning("Alarm panel: Trigger rejected -- invalid code")
             self.hass.bus.async_fire(
                 EVENT_ALARM_INVALID_CODE,

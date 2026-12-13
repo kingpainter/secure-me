@@ -687,9 +687,15 @@ async def ws_import_nfc_tag(
         connection.send_error(msg["id"], "invalid_params", "Missing tag_id or action")
         return
 
-    # Save the imported tag without assigning to a specific user yet
+    # F-2: imported tags are owned by an admin user (first enabled admin).
+    owner_id = store.first_admin_user_id()
+    if not owner_id:
+        connection.send_error(
+            msg["id"], "no_admin", "No admin user to own the imported tag"
+        )
+        return
     try:
-        await store.async_save_nfc_tag(tag_id, None, action, name, requires_pin)
+        await store.async_save_nfc_tag(tag_id, owner_id, action, name, requires_pin)
         coordinator = _get_coordinator(hass)
         if coordinator:
             coordinator.invalidate_battery_cache()

@@ -592,6 +592,26 @@ class SecureMeStore:
         result = self.authenticate_user_with_id(code, user_id)
         return result[1] if result else None
 
+    async def async_authenticate_user_with_id(
+        self, code: str, user_id: str | None = None
+    ) -> tuple[str, dict[str, Any]] | None:
+        """Async wrapper for authenticate_user_with_id (B-8).
+
+        Runs the bcrypt work in the default executor so the event loop is not
+        blocked. Uses the default pool rather than self._executor to avoid a
+        nested-pool deadlock, since authenticate_user_with_id submits to that.
+        """
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(
+            None, self.authenticate_user_with_id, code, user_id
+        )
+
+    async def async_authenticate_user(
+        self, code: str, user_id: str | None = None
+    ) -> dict[str, Any] | None:
+        result = await self.async_authenticate_user_with_id(code, user_id)
+        return result[1] if result else None
+
     def authenticate_user_with_id(
         self, code: str, user_id: str | None = None
     ) -> tuple[str, dict[str, Any]] | None:
@@ -684,6 +704,13 @@ class SecureMeStore:
             return False
         await self.async_save_user("", {"name": "Hovedkode", "code": code})
         return True
+
+    def first_admin_user_id(self) -> str | None:
+        """Return the id of an enabled admin user, used to own imported NFC tags (F-2)."""
+        for uid, user in self._data.get("users", {}).items():
+            if user.get("admin") and user.get("enabled", True):
+                return str(uid)
+        return None
 
     def is_last_admin(self, user_id: str) -> bool:
         """True when user_id is the only admin, so deleting it would leave none (1.10)."""

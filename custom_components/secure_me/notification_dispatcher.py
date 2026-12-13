@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, callback
@@ -84,7 +83,10 @@ def _is_tts_quiet_now(user: dict[str, Any]) -> bool:
     end = user.get("tts_quiet_end")
     if start is None or end is None:
         return False
-    now_hour = datetime.now(UTC).hour
+    # 3.8 (B-16): quiet hours are local wall-clock hours.
+    from homeassistant.util import dt as dt_util
+
+    now_hour = dt_util.now().hour
     if start <= end:
         return bool(start <= now_hour < end)
     # Wraps midnight: e.g. 22–07
@@ -147,12 +149,15 @@ async def _send_tts_to_user(
     message: str,
     urgent: bool = False,
     speaker_ids: list[Any] | None = None,
+    critical: bool = False,
 ) -> None:
     """Send TTS announcement, respecting the user's quiet hours.
 
+    critical=True (smoke / water leak) ignores quiet hours (3.9, B-17).
+
     speaker_ids: optional list of entity_ids to target. None = all speakers.
     """
-    if _is_tts_quiet_now(user):
+    if not critical and _is_tts_quiet_now(user):
         _LOGGER.debug(
             "TTS suppressed for user '%s' — quiet hours active", user.get("name", "?")
         )
@@ -734,7 +739,12 @@ class NotificationDispatcher:
                     if CHANNEL_TTS in channels:
                         sp_ids = notif.get("tts_speakers") or None
                         await _send_tts_to_user(
-                            self.hass, user, msg, urgent=True, speaker_ids=sp_ids
+                            self.hass,
+                            user,
+                            msg,
+                            urgent=True,
+                            speaker_ids=sp_ids,
+                            critical=True,
                         )
                     sent = True
                 if not sent:
@@ -781,7 +791,9 @@ class NotificationDispatcher:
                     )
                     await _send_push(self.hass, svc, title, msg, critical=True)
                     if CHANNEL_TTS in channels:
-                        await _send_tts_to_user(self.hass, user, msg, urgent=True)
+                        await _send_tts_to_user(
+                            self.hass, user, msg, urgent=True, critical=True
+                        )
                     sent = True
                 if not sent:
                     await _send_push(
