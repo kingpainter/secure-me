@@ -436,6 +436,10 @@ async def ws_save_speaker_profiles(
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
+    error = _validate_profiles(msg["profiles"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     profiles = msg["profiles"]
     # Validate each profile has required fields
     for p in profiles:
@@ -587,6 +591,10 @@ async def ws_save_fake_presence_v2(
     if not store:
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
+    error = _validate_fake_presence(msg["config"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     await store.async_save_fake_presence_v2(msg["config"])
 
     # Keep coordinator in sync via the proper async method
@@ -597,3 +605,29 @@ async def ws_save_fake_presence_v2(
     connection.send_result(
         msg["id"], {"success": True, "config": store.get_fake_presence_v2()}
     )
+
+
+def _validate_profiles(profiles: Any) -> str | None:
+    """Return an error for bad speaker profiles, or None (B-34)."""
+    if not isinstance(profiles, list):
+        return "profiles must be a list"
+    for p in profiles:
+        if not isinstance(p, dict) or not p.get("entity_id"):
+            return "each profile needs entity_id"
+        volume = p.get("volume", 0.5)
+        if (
+            not isinstance(volume, (int, float))
+            or isinstance(volume, bool)
+            or not 0 <= volume <= 1
+        ):
+            return "volume must be between 0 and 1"
+    return None
+
+
+def _validate_fake_presence(config: Any) -> str | None:
+    """Return an error for a bad fake presence config, or None."""
+    if not isinstance(config, dict):
+        return "config must be an object"
+    if "active" in config and not isinstance(config["active"], bool):
+        return "active must be true or false"
+    return None

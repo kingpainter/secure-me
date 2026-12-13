@@ -92,3 +92,100 @@ async def test_permanent_service_error_is_not_retried():
     assert ok is False
     assert fake.hass.services.async_call.await_count == 1
     fake._on_failure.assert_called_once_with("a")
+
+
+def test_scheduled_config_validation():
+    from custom_components.secure_me.ws_modules import _validate_scheduled_config as v
+
+    assert (
+        v({"schedule": {"mode": "weekly", "weekday": 6, "hour": 8, "minute": 0}})
+        is None
+    )
+    assert v({"schedule": {"mode": "daily"}, "test_type": "quick"}) is None
+    assert v({"schedule": {"mode": "interval", "interval_weeks": 2}}) is None
+    assert "mode" in v({"schedule": {"mode": "monthly"}})
+    assert v({"schedule": {"hour": 24}}) is not None
+    assert v({"schedule": {"hour": True}}) is not None  # bool is not an hour
+    assert v({"schedule": {"weekday": 7}}) is not None
+    assert v({"schedule": {"mode": "interval", "interval_weeks": 0}}) is not None
+    assert v({"test_type": ""}) is not None
+    assert v({"schedule": "sunday"}) is not None
+
+
+async def test_speaker_queue_plays_item_queued_after_idle_stop():
+    import asyncio
+    from types import SimpleNamespace
+
+    from custom_components.secure_me.modules.tts import SpeakerQueue
+
+    hass = SimpleNamespace(async_create_task=lambda coro: asyncio.ensure_future(coro))
+    q = SpeakerQueue(hass, {"entity_id": "speaker.x"})
+    played: list[str] = []
+
+    async def job(name: str) -> None:
+        played.append(name)
+
+    with patch.object(SpeakerQueue, "IDLE_TIMEOUT", 0.05):
+        await q.enqueue(job("a"))
+        await asyncio.sleep(0.2)  # worker idles out and stops
+        assert q._task is not None and q._task.done()
+        await q.enqueue(job("b"))  # must restart the worker and play
+        await asyncio.sleep(0.2)
+    assert played == ["a", "b"]
+
+
+def test_zone_and_user_validation():
+    from custom_components.secure_me.ws_sensors import _validate_user, _validate_zone
+
+    assert (
+        _validate_zone({"zone_type": "perimeter", "arm_modes": ["away", "home_alone"]})
+        is None
+    )
+    assert _validate_zone({"type": "entry"}) is None  # legacy key still accepted
+    assert _validate_zone({"zone_type": "fire"}) is not None
+    assert _validate_zone({"zone_type": "entry", "arm_modes": ["party"]}) is not None
+    assert _validate_zone({"zone_type": "entry", "arm_modes": "away"}) is not None
+    assert _validate_user({"name": "Lukas", "code": "1234"}) is None
+    assert _validate_user({"name": "   "}) is not None
+    assert _validate_user({"code": 1234}) is not None
+    assert _validate_user({"ha_user_id": 5}) is not None
+
+
+def test_profile_validation():
+    from custom_components.secure_me.ws_alarm import _validate_profiles
+
+    assert _validate_profiles([{"entity_id": "media_player.x", "volume": 0.4}]) is None
+    assert _validate_profiles([{"entity_id": ""}]) is not None
+    assert (
+        _validate_profiles([{"entity_id": "media_player.x", "volume": 80}]) is not None
+    )
+    assert (
+        _validate_profiles([{"entity_id": "media_player.x", "volume": True}])
+        is not None
+    )
+    assert _validate_profiles("x") is not None
+
+
+def test_sensor_module_camera_presence_validation():
+    from custom_components.secure_me.ws_alarm import _validate_fake_presence
+    from custom_components.secure_me.ws_modules import (
+        _validate_cameras,
+        _validate_module_save,
+    )
+    from custom_components.secure_me.ws_sensors import _validate_sensors_bulk
+
+    assert _validate_sensors_bulk({"binary_sensor.door": {"enabled": True}}) is None
+    assert _validate_sensors_bulk({"door": {}}) is not None
+    assert _validate_sensors_bulk({"binary_sensor.door": "on"}) is not None
+    assert _validate_sensors_bulk([]) is not None
+
+    assert _validate_module_save("siren", {"enabled": True}) is None
+    assert _validate_module_save("phasers", {}) is not None
+    assert _validate_module_save("siren", {"enabled": "yes"}) is not None
+
+    assert _validate_cameras(["camera.front", {"entity_id": "camera.back"}]) is None
+    assert _validate_cameras(["camera.front", 42]) is not None
+    assert _validate_cameras("camera.front") is not None
+
+    assert _validate_fake_presence({"active": True}) is None
+    assert _validate_fake_presence({"active": "yes"}) is not None

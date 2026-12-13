@@ -64,22 +64,32 @@ class SpeakerQueue:
         await self._queue.put(coro)
         self.start()
 
+    # Idle seconds before the worker stops; a class attribute so tests can shorten it.
+    IDLE_TIMEOUT: float = 30
+
     async def _worker(self) -> None:
         while True:
+            # B-30: asyncio.wait_for can drop an item that arrives as the wait
+            # times out. Use asyncio.timeout around get() instead, and only stop
+            # when the queue is really empty, so a message queued at that moment
+            # is still played.
             try:
-                coro = await asyncio.wait_for(self._queue.get(), timeout=30)
-                try:
-                    await coro
-                except Exception as err:
-                    _LOGGER.error(
-                        "SpeakerQueue error on %s: %s",
-                        self.profile.get("entity_id", "?"),
-                        err,
-                    )
-                finally:
-                    self._queue.task_done()
+                async with asyncio.timeout(self.IDLE_TIMEOUT):
+                    coro = await self._queue.get()
             except TimeoutError:
-                break  # idle -- stop worker, restart on next message
+                if self._queue.empty():
+                    break  # idle -- stop worker, restart on next message
+                continue
+            try:
+                await coro
+            except Exception as err:
+                _LOGGER.error(
+                    "SpeakerQueue error on %s: %s",
+                    self.profile.get("entity_id", "?"),
+                    err,
+                )
+            finally:
+                self._queue.task_done()
 
     def stop(self) -> None:
         if self._task and not self._task.done():

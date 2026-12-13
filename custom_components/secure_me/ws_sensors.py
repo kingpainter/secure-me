@@ -184,6 +184,10 @@ async def ws_save_sensors(
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
+    error = _validate_sensors_bulk(msg["sensors"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     await store.async_save_sensors_bulk(msg["sensors"])
 
     # Update zone manager with new sensor config
@@ -249,6 +253,10 @@ async def ws_save_zone(
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
+    error = _validate_zone(msg["config"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     config = msg["config"]
     # Ensure arm_modes has a valid default
     config.setdefault("arm_modes", ["away"])
@@ -391,6 +399,10 @@ async def ws_save_user(
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
+    error = _validate_user(msg["config"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     # Generate user_id if new
     user_id = msg["user_id"] or str(uuid.uuid4())[:8]
     # store.async_save_user handles bcrypt hashing automatically
@@ -811,3 +823,51 @@ async def ws_unmark_environmental(
 #
 # MODULES
 #
+
+
+# B-34: content checks for zone and user saves. Shape checks alone allow any
+# value; these refuse values the scheduler, arm logic or auth would misread.
+ZONE_TYPES_VALID = ("entry", "instant", "interior", "perimeter")
+ARM_MODES_VALID = ("away", "home", "night", "vacation", "home_alone")
+
+
+def _validate_zone(config: dict[str, Any]) -> str | None:
+    """Return an error for a bad zone config, or None."""
+    ztype = config.get("zone_type", config.get("type", "entry"))
+    if ztype not in ZONE_TYPES_VALID:
+        return f"invalid zone type: {ztype}"
+    modes = config.get("arm_modes", ["away"])
+    if not isinstance(modes, list) or any(m not in ARM_MODES_VALID for m in modes):
+        return "arm_modes must be a list of valid modes"
+    return None
+
+
+def _validate_user(config: dict[str, Any]) -> str | None:
+    """Return an error for a bad user config, or None."""
+    if "name" in config and (
+        not isinstance(config["name"], str) or not config["name"].strip()
+    ):
+        return "name must be non-empty text"
+    if "code" in config and not isinstance(config["code"], str):
+        return "code must be text"
+    if config.get("ha_user_id") is not None and not isinstance(
+        config["ha_user_id"], str
+    ):
+        return "ha_user_id must be text"
+    return None
+
+
+def _validate_sensors_bulk(sensors: Any) -> str | None:
+    """Return an error for a bad bulk sensor save, or None (B-34).
+
+    The store silently skipped entries that were not dicts. Refusing them here
+    tells the panel what was wrong instead of dropping it.
+    """
+    if not isinstance(sensors, dict):
+        return "sensors must be an object keyed by entity_id"
+    for entity_id, cfg in sensors.items():
+        if not isinstance(entity_id, str) or "." not in entity_id:
+            return f"invalid entity_id: {entity_id}"
+        if not isinstance(cfg, dict):
+            return f"settings for {entity_id} must be an object"
+    return None

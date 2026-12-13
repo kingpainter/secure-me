@@ -69,6 +69,10 @@ async def ws_save_module(
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
+    error = _validate_module_save(msg["module_id"], msg["config"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     await store.async_save_module(msg["module_id"], msg["config"])
 
     # Sync with coordinator: re-initialize module with normalized config.
@@ -1205,6 +1209,36 @@ async def ws_get_scheduled_tests(
     connection.send_result(msg["id"], {"scheduled_tests": store.get_scheduled_tests()})
 
 
+def _is_int(value: Any, lo: int, hi: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and lo <= value <= hi
+
+
+def _validate_scheduled_config(config: dict[str, Any]) -> str | None:
+    """Return an error message for a bad scheduled-test config, or None (B-34).
+
+    Checks the fields the scheduler reads, so a bad value is refused when saved
+    instead of failing silently on the next firing.
+    """
+    schedule = config.get("schedule", {})
+    if not isinstance(schedule, dict):
+        return "schedule must be an object"
+    mode = schedule.get("mode", "weekly")
+    if mode not in ("daily", "weekly", "interval"):
+        return f"invalid mode: {mode}"
+    if not _is_int(schedule.get("hour", 8), 0, 23):
+        return "hour must be 0-23"
+    if not _is_int(schedule.get("minute", 0), 0, 59):
+        return "minute must be 0-59"
+    if mode == "weekly" and not _is_int(schedule.get("weekday", 6), 0, 6):
+        return "weekday must be 0-6"
+    if mode == "interval" and not _is_int(schedule.get("interval_weeks", 1), 1, 52):
+        return "interval_weeks must be 1-52"
+    test_type = config.get("test_type", "quick")
+    if not isinstance(test_type, str) or not test_type:
+        return "test_type must be a non-empty string"
+    return None
+
+
 @websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/save_scheduled_test",
@@ -1223,6 +1257,10 @@ async def ws_save_scheduled_test(
     store = _get_store(hass)
     if not store:
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
+        return
+    error = _validate_scheduled_config(msg["config"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
         return
     test_id = msg["test_id"] or None
     saved_id = await store.async_save_scheduled_test(test_id, msg["config"])
@@ -1421,6 +1459,10 @@ async def ws_save_home_alone_cameras(
         connection.send_error(msg["id"], "not_found", "Store not found")
         return
 
+    error = _validate_cameras(msg["cameras"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     # Accept list of entity_id strings or dicts with entity_id key
     cameras = []
     for item in msg["cameras"]:
@@ -1437,3 +1479,35 @@ async def ws_save_home_alone_cameras(
 #
 # FLOORPLAN (v1.5.0) -- Home Alone live-view
 #
+
+
+# B-34: the module ids the panel can save (matches services.py's list).
+_SAVEABLE_MODULE_IDS = ("camera", "lock", "lights", "climate", "siren", "tts")
+
+
+def _validate_module_save(module_id: Any, config: Any) -> str | None:
+    """Return an error for a bad module save, or None."""
+    if module_id not in _SAVEABLE_MODULE_IDS:
+        return f"unknown module: {module_id}"
+    if not isinstance(config, dict):
+        return "config must be an object"
+    if "enabled" in config and not isinstance(config["enabled"], bool):
+        return "enabled must be true or false"
+    return None
+
+
+def _validate_cameras(cameras: Any) -> str | None:
+    """Return an error when a camera list has entries that cannot be used.
+
+    The handler used to drop such entries silently, so the user saw the list
+    shrink without explanation.
+    """
+    if not isinstance(cameras, list):
+        return "cameras must be a list"
+    for item in cameras:
+        if isinstance(item, str):
+            if not item:
+                return "camera entity_id must not be empty"
+        elif not (isinstance(item, dict) and item.get("entity_id")):
+            return "each camera needs an entity_id"
+    return None

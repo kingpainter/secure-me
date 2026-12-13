@@ -700,7 +700,7 @@ class SecureMeStore:
         Returns True when a new user was created. A code that already matches a
         user is not duplicated.
         """
-        if not code or self.authenticate_user(code) is not None:
+        if not code or (await self.async_authenticate_user(code)) is not None:
             return False
         await self.async_save_user("", {"name": "Hovedkode", "code": code})
         return True
