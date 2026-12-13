@@ -1,4 +1,4 @@
-# VERSION = "2.5.1"
+# VERSION = "2.5.2"
 """Panel registration for Secure Me.
 
 Follows the Energy Hub pattern:
@@ -31,7 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 # moved to 1.5.1 -- the two markers had drifted apart, meaning the panel's
 # cache-busting query param (?v=VERSION) was stale for a full release cycle.
 # Keeping both markers in sync going forward.
-VERSION = "2.5.1"
+VERSION = "2.5.2"
 PANEL_URL = f"/api/{DOMAIN}-panel"
 PANEL_NAME = "secure-me-panel"
 PANEL_FOLDER = "frontend"
@@ -145,12 +145,9 @@ async def async_register_panel(
                 floorplan_module_file,
             )
 
-        # v1.5.3: the floorplan image no longer gets a custom static path here.
-        # It now lives under config/www/secure_me_floorplan/ and is served
-        # natively by HA's built-in /local/ static route -- registered once
-        # by HA core itself, not per-integration, so it needs no entry in
-        # `paths` and survives every HACS update untouched. See ws_floorplan.py
-        # for where the file is written and migrated from the old location.
+        # The floorplan image has no static path. It lives in
+        # config/secure_me_private/ and is only returned by the admin-only
+        # get_floorplan command (B-10). See ws_floorplan.py.
 
         await hass.http.async_register_static_paths(paths)
         hass.data[DOMAIN]["_static_registered"] = True

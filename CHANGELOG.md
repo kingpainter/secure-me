@@ -1,5 +1,11 @@
 # Secure Me - Changelog
 
+## [2.5.2] - 2026-12-13
+
+### Security
+- The floorplan image is no longer served at a public `/local/` URL. It is stored in `config/secure_me_private/` and is returned only by the admin-only `secure_me/get_floorplan` command, inline as a data URL (B-10).
+- A floorplan image left in `config/www/secure_me_floorplan/` (v1.5.3 to 2.5.1) or in the old `custom_components/` location is copied to the private folder on startup. The public copy is not deleted automatically: remove it by hand once the new location is confirmed.
+
 ## [2.5.1] - 2026-12-13
 
 This entry covers all changes since 2.3.0 from the security and quality audit of 2026-12-12 and 2026-12-13. Versions 2.3.1, 2.4.0 and 2.5.0 have no separate entries here: their commits only contain version bumps.

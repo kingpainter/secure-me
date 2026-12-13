@@ -38,13 +38,14 @@ from custom_components.secure_me.ws_floorplan import (
     _normalise_markers,
     _floorplan_paths,
     _legacy_floorplan_file,
+    _legacy_www_floorplan_file,
     _migrate_legacy_floorplan_file,
     ws_get_floorplan,
     ws_save_floorplan_image,
     ws_save_floorplan_markers,
     ws_delete_floorplan,
 )
-from custom_components.secure_me.const import FLOORPLAN_MAX_BYTES
+from custom_components.secure_me.const import FLOORPLAN_IMAGE_REF, FLOORPLAN_MAX_BYTES
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +63,17 @@ def _make_png_bytes(width: int, height: int, extra: bytes = b"\x00" * 100) -> by
     length = struct.pack(">I", 13)  # IHDR chunk data length, not itself checked
     header = signature + length + b"IHDR" + struct.pack(">II", width, height)
     return header + extra
+
+
+@pytest.fixture(autouse=True)
+def _isolated_config_dir(hass, tmp_path, monkeypatch):
+    """Point hass.config.path at a fresh tmp dir for every test.
+
+    The shared pytest-homeassistant testing_config folder keeps files between
+    runs, so a leftover floorplan.png there changed what the self-heal and
+    migration tests saw.
+    """
+    monkeypatch.setattr(hass.config, "path", lambda *parts: str(tmp_path.joinpath(*parts)))
 
 
 class FakeConnection:
@@ -216,12 +228,20 @@ class TestNormaliseMarkers:
 # ---------------------------------------------------------------------------
 
 class TestFloorplanPaths:
-    def test_floorplan_paths_under_www_dir(self, hass):
-        www_dir, floorplan_file = _floorplan_paths(hass)
-        assert "www" in www_dir
-        assert "secure_me_floorplan" in www_dir
-        assert floorplan_file.startswith(www_dir)
+    def test_floorplan_paths_in_private_dir(self, hass):
+        """The image lives in config/secure_me_private/, not in www/ (B-10)."""
+        private_dir, floorplan_file = _floorplan_paths(hass)
+        assert private_dir.endswith("secure_me_private")
+        assert "www" not in floorplan_file
+        assert floorplan_file.startswith(private_dir)
         assert floorplan_file.endswith("floorplan.png")
+
+    def test_legacy_www_path_is_separate_from_private(self, hass):
+        private_dir, private_file = _floorplan_paths(hass)
+        legacy_www = _legacy_www_floorplan_file(hass)
+        assert "www" in legacy_www
+        assert legacy_www != private_file
+        assert not legacy_www.startswith(private_dir)
 
     def test_legacy_path_under_custom_components(self, hass):
         legacy = _legacy_floorplan_file(hass)
@@ -233,6 +253,10 @@ class TestFloorplanPaths:
         _, current = _floorplan_paths(hass)
         legacy = _legacy_floorplan_file(hass)
         assert current != legacy
+
+    def test_stored_marker_is_not_a_public_url(self):
+        assert not FLOORPLAN_IMAGE_REF.startswith("/")
+        assert "/local/" not in FLOORPLAN_IMAGE_REF
 
 
 # ---------------------------------------------------------------------------
@@ -261,7 +285,7 @@ class TestWsGetFloorplan:
             fh.write(b"fake png bytes")
 
         store = FakeFloorplanStore(floorplan={
-            "image_url": "/local/secure_me_floorplan/floorplan.png",
+            "image_url": FLOORPLAN_IMAGE_REF,
             "width": 800, "height": 600, "markers": {},
         })
         monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
@@ -272,6 +296,8 @@ class TestWsGetFloorplan:
         connection.send_result.assert_called_once()
         result = connection.send_result.call_args.args[1]
         assert result["width"] == 800
+        assert result["image_url"].startswith("data:image/png;base64,")
+        assert "/local/" not in result["image_url"]
         store.async_clear_floorplan_image.assert_not_called()
 
         os.unlink(floorplan_file)
@@ -283,7 +309,7 @@ class TestWsGetFloorplan:
         must never raise, and rooms/markers are left untouched by the
         clear call itself (that's async_clear_floorplan_image's job)."""
         store = FakeFloorplanStore(floorplan={
-            "image_url": "/local/secure_me_floorplan/floorplan.png",
+            "image_url": FLOORPLAN_IMAGE_REF,
             "width": 800, "height": 600, "markers": {},
         })
         monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
@@ -300,7 +326,7 @@ class TestWsGetFloorplan:
         an unexpected exception from the restore path must degrade to
         clearing image metadata, never propagate and break the response."""
         store = FakeFloorplanStore(floorplan={
-            "image_url": "/local/secure_me_floorplan/floorplan.png",
+            "image_url": FLOORPLAN_IMAGE_REF,
             "width": 800, "height": 600, "markers": {},
         })
         store.async_restore_floorplan_image_from_backup = AsyncMock(
@@ -596,56 +622,127 @@ class TestWsDeleteFloorplanAdminOnly:
 # =========================================================================
 
 class TestMigrateFloorplanFile:
-    """Test one-time migration from custom_components/secure_me/floorplan/ → www/."""
+    """One-time migration into config/secure_me_private/.
 
-    def test_migrates_legacy_file_to_www(self, hass, tmp_path, monkeypatch):
-        """If legacy file exists and new location is empty, move it."""
-        # Patch config paths to use tmp directories.
+    The source is copied, never moved or deleted, so a failed migration
+    cannot lose the only copy of the plan (B-10 plan, step 1-3).
+    """
+
+    def _png(self, tmp_path):
+        return _make_png_bytes(10, 10)
+
+    def test_copies_www_file_to_private(self, hass, tmp_path, monkeypatch):
         monkeypatch.setattr(hass.config, "path", lambda *parts: str(tmp_path.joinpath(*parts)))
+        www_file = tmp_path / "www" / "secure_me_floorplan" / "floorplan.png"
+        www_file.parent.mkdir(parents=True)
+        www_file.write_bytes(self._png(tmp_path))
 
-        # Create legacy file.
+        assert _migrate_legacy_floorplan_file(hass) is True
+
+        private_file = tmp_path / "secure_me_private" / "floorplan.png"
+        assert private_file.read_bytes() == self._png(tmp_path)
+        assert www_file.exists()  # source kept until the user approves removal
+
+    def test_copies_custom_components_file_to_private(self, hass, tmp_path, monkeypatch):
+        monkeypatch.setattr(hass.config, "path", lambda *parts: str(tmp_path.joinpath(*parts)))
         legacy_dir = tmp_path / "custom_components" / "secure_me" / "floorplan"
-        legacy_dir.mkdir(parents=True, exist_ok=True)
+        legacy_dir.mkdir(parents=True)
         legacy_file = legacy_dir / "floorplan.png"
-        legacy_file.write_bytes(b"fake png data")
+        legacy_file.write_bytes(self._png(tmp_path))
 
-        # Run migration.
-        result = _migrate_legacy_floorplan_file(hass)
+        assert _migrate_legacy_floorplan_file(hass) is True
 
-        assert result is True
-        assert not legacy_file.exists()
-        new_file = tmp_path / "www" / "secure_me_floorplan" / "floorplan.png"
-        assert new_file.exists()
-        assert new_file.read_bytes() == b"fake png data"
+        assert (tmp_path / "secure_me_private" / "floorplan.png").exists()
+        assert legacy_file.exists()
 
     def test_no_migration_if_legacy_file_missing(self, hass, tmp_path, monkeypatch):
-        """If legacy file doesn't exist, return False (no-op)."""
         monkeypatch.setattr(hass.config, "path", lambda *parts: str(tmp_path.joinpath(*parts)))
 
-        result = _migrate_legacy_floorplan_file(hass)
-        assert result is False
+        assert _migrate_legacy_floorplan_file(hass) is False
+        assert not (tmp_path / "secure_me_private" / "floorplan.png").exists()
 
-    def test_no_migration_if_new_location_exists(self, hass, tmp_path, monkeypatch):
-        """If new location already has a file, don't overwrite (never loses newer file)."""
+    def test_no_migration_if_private_file_exists(self, hass, tmp_path, monkeypatch):
+        """Never overwrite the private copy with an older www file."""
         monkeypatch.setattr(hass.config, "path", lambda *parts: str(tmp_path.joinpath(*parts)))
+        www_file = tmp_path / "www" / "secure_me_floorplan" / "floorplan.png"
+        www_file.parent.mkdir(parents=True)
+        www_file.write_bytes(self._png(tmp_path))
+        private_dir = tmp_path / "secure_me_private"
+        private_dir.mkdir()
+        private_file = private_dir / "floorplan.png"
+        private_file.write_bytes(_make_png_bytes(20, 20))
 
-        # Create both legacy and new file (new one is "newer").
-        legacy_dir = tmp_path / "custom_components" / "secure_me" / "floorplan"
-        legacy_dir.mkdir(parents=True, exist_ok=True)
-        legacy_file = legacy_dir / "floorplan.png"
-        legacy_file.write_bytes(b"old data")
+        assert _migrate_legacy_floorplan_file(hass) is False
+        assert private_file.read_bytes() == _make_png_bytes(20, 20)
 
-        new_dir = tmp_path / "www" / "secure_me_floorplan"
-        new_dir.mkdir(parents=True, exist_ok=True)
-        new_file = new_dir / "floorplan.png"
-        new_file.write_bytes(b"new data")
+    def test_invalid_source_is_not_copied(self, hass, tmp_path, monkeypatch):
+        monkeypatch.setattr(hass.config, "path", lambda *parts: str(tmp_path.joinpath(*parts)))
+        www_file = tmp_path / "www" / "secure_me_floorplan" / "floorplan.png"
+        www_file.parent.mkdir(parents=True)
+        www_file.write_bytes(b"not a png")
 
-        # Attempt migration.
-        result = _migrate_legacy_floorplan_file(hass)
+        assert _migrate_legacy_floorplan_file(hass) is False
+        assert not (tmp_path / "secure_me_private" / "floorplan.png").exists()
 
-        assert result is False  # No migration happened
-        assert legacy_file.exists()  # Legacy untouched
-        assert new_file.read_bytes() == b"new data"  # New preserved
+
+class TestFloorplanNotPublic:
+    """The image must never be reachable through a /local/ URL (B-10)."""
+
+    @pytest.mark.asyncio
+    async def test_get_returns_inline_data_not_url(self, hass, monkeypatch):
+        import os
+        private_dir, floorplan_file = _floorplan_paths(hass)
+        os.makedirs(private_dir, exist_ok=True)
+        png = _make_png_bytes(10, 10)
+        with open(floorplan_file, "wb") as fh:
+            fh.write(png)
+
+        store = FakeFloorplanStore(floorplan={
+            "image_url": FLOORPLAN_IMAGE_REF,
+            "width": 10, "height": 10, "markers": {},
+        })
+        monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
+        connection = FakeConnection()
+
+        await _call_ws_handler(ws_get_floorplan, hass, connection, {"id": 1})
+
+        result = connection.send_result.call_args.args[1]
+        assert result["image_url"].startswith("data:image/png;base64,")
+        assert base64.b64decode(result["image_url"].split(",", 1)[1]) == png
+        os.unlink(floorplan_file)
+
+    @pytest.mark.asyncio
+    async def test_non_admin_cannot_get_floorplan(self, hass, monkeypatch):
+        store = FakeFloorplanStore()
+        monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
+        connection = FakeConnection(is_admin=False)
+
+        await _call_ws_handler(ws_get_floorplan, hass, connection, {"id": 1})
+
+        connection.send_result.assert_not_called()
+        connection.send_error.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_save_writes_private_and_stores_marker(self, hass, monkeypatch):
+        import os
+        store = FakeFloorplanStore()
+        monkeypatch.setattr("custom_components.secure_me.ws_floorplan._get_store", lambda h: store)
+        connection = FakeConnection()
+        png = _make_png_bytes(64, 48)
+        b64 = base64.b64encode(png).decode()
+
+        await _call_ws_handler(
+            ws_save_floorplan_image, hass, connection,
+            {"id": 1, "image_base64": b64},
+        )
+
+        _, floorplan_file = _floorplan_paths(hass)
+        assert os.path.isfile(floorplan_file)
+        assert "www" not in floorplan_file
+        saved_args = store.async_save_floorplan_image.call_args.args
+        assert saved_args[0] == FLOORPLAN_IMAGE_REF
+        assert "/local/" not in saved_args[0]
+        os.unlink(floorplan_file)
 
 
 # =========================================================================

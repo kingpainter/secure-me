@@ -1,6 +1,6 @@
 # Secure Me — Alarm Control API Contract
 
-> **Version:** 2.5.1
+> **Version:** 2.5.2
 > **Formål:** Formel, versioneret beskrivelse af hvordan eksterne forbrugere
 > (Lovelace-kort, automations, scripts) skal styre og aflæse Secure Me's
 > alarm-entitet. Opdateret i v2.5.1: `force` er fjernet fra arm-services, og arm kræver altid en gyldig kode. NFC-tags kræver PIN som standard.
@@ -293,6 +293,7 @@ blev introduceret.
 
 | Version | Dato | Vigtigste ændringer |
 |---------|------|---------------------|
+| 2.5.2 | 2026-12-13 | Plantegningen er ikke længere offentlig under `/local/`. Den hentes kun af admin via `get_floorplan` (inline data URL). |
 | 2.5.1 | 2026-12-13 | Admin- og kodekrav for arm, trigger og tests. NFC-tags kræver PIN som standard. `force` fjernet fra arm-services. v1 Fake Presence-kommandoen fjernet. Ingen separate noter for 2.3.1, 2.4.0 og 2.5.0. |
 | 2.3.0 | 2026-11-16 | `skip_delay` og alle `get_*`-websocket-kommandoer kræver admin. Remote PIN med global kode dokumenteret (kræver stadig `code`). |
 | 2.2.0 | 2026-10-24 | NFC per-tag PIN håndhævet i backend (`requires_pin`), kode-lockout, `secure_me_tag_scanned` med PIN-felter. NFC-endpoints og events dokumenteret i denne version. |

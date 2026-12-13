@@ -308,7 +308,11 @@ export const FloorplanMixin = (base) => class extends base {
 
   _renderFloorplanCanvas(fp, liveMode, editMode) {
     const rooms  = fp.rooms || {};
-    const cacheBust = fp.image_url + (fp.image_url.includes("?") ? "&" : "?") + "v=" + (this._floorplanCacheBust || 0);
+    // The image comes inline as a data URL (B-10): changing its content already
+    // changes the src, so no ?v= query is appended to it.
+    const cacheBust = fp.image_url.startsWith("data:")
+      ? fp.image_url
+      : fp.image_url + (fp.image_url.includes("?") ? "&" : "?") + "v=" + (this._floorplanCacheBust || 0);
     const aspectRatio = fp.width && fp.height ? (fp.height / fp.width) : 0.6;
 
     // SVG viewBox dimensions (virtual px — aspect-ratio preserved)

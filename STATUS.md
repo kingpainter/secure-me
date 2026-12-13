@@ -1,6 +1,6 @@
 # Secure Me — Development Status
 
-## Current version: 2.5.1 (2026-12-13)
+## Current version: 2.5.2 (2026-12-13)
 
 Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
 
@@ -226,9 +226,9 @@ Three independent engines extracted from monolithic coordinator:
 
 ---
 
-## Test Suite Status (v2.5.1)
+## Test Suite Status (v2.5.2)
 
-- 849 tests pass in the local 2.5.1 check (pytest, mypy strict, ruff). CI is authoritative
+- 856 tests pass in the local 2.5.2 check (pytest, mypy strict, ruff). CI is authoritative
 - GitHub Actions: HACS validation and Hassfest compliance (from earlier notes; not re-verified)
 - Zero linting violations (Ruff) from earlier notes; not re-verified in this pass
 
@@ -268,6 +268,7 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 2.5.2 | 2026-12-13 | Floorplan image moved out of the public `www/` folder (B-10). |
 | 2.5.1 | 2026-12-13 | Security and quality audit: code and admin checks, NFC PIN default, `force` removed, `engine/` removed |
 | 2.3.1, 2.4.0, 2.5.0 | — | No separate notes (commits contain only version bumps) |
 | 2.3.0 | 2026-11-16 | Admin required for `skip_delay` and read-only websocket commands |

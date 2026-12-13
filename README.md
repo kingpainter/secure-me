@@ -2,14 +2,14 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![HA Version](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-blue)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-2.5.1-green)](https://github.com/kingpainter/secure-me/releases)
+[![Version](https://img.shields.io/badge/version-2.5.2-green)](https://github.com/kingpainter/secure-me/releases)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-400%2B-brightgreen)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-blue)](https://www.python.org/)
 
 A comprehensive alarm system integration for Home Assistant with multi-zone support, 6 smart modules, NFC tag authentication, an interactive floorplan, advanced automation engine, and a modern configuration panel.
 
-**Version 2.5.1** is the current release. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
+**Version 2.5.2** is the current release. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
 
 ---
 
@@ -400,7 +400,7 @@ Clear browser cache and force-reload: Chrome/Edge `Ctrl+Shift+R`, Firefox `Ctrl+
 **Floorplan lost after HACS update**
 From v1.5.0 the floor plan image is backed up in HA storage and restored automatically on the next startup. Room and sensor assignments always survive HACS updates. If the image is not restored, re-upload it — your rooms and sensor assignments will still be there.
 
-From v1.5.3 the image itself moved from `custom_components/secure_me/floorplan/` to `config/www/secure_me_floorplan/` (served at `/local/...` instead of `/api/...`) so it can no longer be deleted by a HACS update at all. Because the URL changed, anyone upgrading from v1.5.2 or earlier needs to re-upload the floorplan image **one final time** after updating to v1.5.3 — no further re-uploads should be needed on subsequent updates.
+From v1.5.3 the image itself moved from `custom_components/secure_me/floorplan/` to `config/www/secure_me_floorplan/` so it can no longer be deleted by a HACS update at all. Because the URL changed, anyone upgrading from v1.5.2 or earlier needed to re-upload the floorplan image **one final time** after updating to v1.5.3. Since the next release the image is kept in `config/secure_me_private/` and is no longer public under `/local/`. It is copied there automatically; the old copy in `config/www/` can be deleted by hand once the floorplan looks right.
 
 **Alarm arms but doesn't trigger**
 Check that sensors are enabled in the Sensors tab and zones are configured in the Zones tab. Verify the zone's arm modes include the mode you are using. Run a Full test from the Testing tab.
@@ -429,6 +429,7 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 Key versions:
+- **v2.5.2** (2026-12-13): The floorplan image is no longer public under `/local/`. It is kept in `config/secure_me_private/` and served only to admins. See CHANGELOG.
 - **v2.5.1** (2026-12-13): Security audit fixes (admin and code checks, NFC PIN default), frontend and backend stability fixes, cleanup of unused code. See CHANGELOG for the full list; versions 2.3.1, 2.4.0 and 2.5.0 have no separate entries
 - **v2.3.0**: Admin required for skip_delay and read-only websocket commands
 - **v2.2.0** (2026-10-24): Per-tag PIN enforced in the backend, code lockout after repeated wrong codes, NFC endpoints documented
@@ -443,7 +444,7 @@ Key versions:
 MIT License — see [LICENSE](LICENSE) for details.
 
 **Developer:** KingPainter
-**Version:** 2.5.1
+**Version:** 2.5.2
 **Repository:** [github.com/kingpainter/secure-me](https://github.com/kingpainter/secure-me)
 **Python:** 3.13+
 **Tests:** 41 test files (CI is authoritative for count and coverage)

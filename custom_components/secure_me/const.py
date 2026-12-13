@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.1"
+# VERSION = "2.5.2"
 from homeassistant.const import Platform
 
 # Integration domain
 DOMAIN = "secure_me"
 
 # Version and device info
-VERSION = "2.5.1"
+VERSION = "2.5.2"
 
 # -- Error handling ----------------------------------------------------------
 DEFAULT_RETRY_MAX = 3
@@ -203,18 +203,21 @@ PUSH_EVENT_ACTIONS = [
 
 
 # Floorplan (Home Alone live-view)
-# v1.5.3: moved off disk from custom_components/secure_me/floorplan/ (which
-# HACS wipes and replaces on every update) to config/www/secure_me_floorplan/,
-# served natively by HA under /local/ -- a path HACS never touches, since
-# www/ is user config data, not integration code. This makes the whole
-# image_b64 backup/restore mechanism in store.py a safety net rather than
-# the only thing standing between an update and a lost floorplan.
-FLOORPLAN_WWW_DIR_NAME = "secure_me_floorplan"
+# The image is kept in config/secure_me_private/. Home Assistant does not
+# serve that folder, and HACS does not touch it. The image is only handed out
+# by the admin-only WebSocket command get_floorplan, as an inline data URL.
+# config/www/ is NOT used: HA serves it under /local/ without login (B-10).
+# The image_b64 backup in store.py is still the safety net for HACS updates.
+FLOORPLAN_PRIVATE_DIR_NAME = "secure_me_private"
+# Legacy public location (v1.5.3 to 2.5.1). Only read by the one-time migration.
+FLOORPLAN_LEGACY_WWW_DIR_NAME = "secure_me_floorplan"
 FLOORPLAN_DIR_NAME = (
     "floorplan"  # legacy custom_components path (migration source only)
 )
 FLOORPLAN_IMAGE_NAME = "floorplan.png"
-FLOORPLAN_URL_PATH = f"/local/{FLOORPLAN_WWW_DIR_NAME}/{FLOORPLAN_IMAGE_NAME}"
+# Value stored in the floorplan config. It is a marker, not a URL: the browser
+# never receives this path.
+FLOORPLAN_IMAGE_REF = f"{FLOORPLAN_PRIVATE_DIR_NAME}/{FLOORPLAN_IMAGE_NAME}"
 FLOORPLAN_MAX_BYTES = 4 * 1024 * 1024
 
 ATTR_FLOORPLAN_IMAGE_URL = "image_url"

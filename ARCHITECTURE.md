@@ -1,8 +1,8 @@
 # Secure Me — Architecture & Design
 
-**Version:** 2.5.1  
+**Version:** 2.5.2  
 **Date:** 2026-12-13  
-**Status:** Production Ready (v2.5.1)
+**Status:** Production Ready (v2.5.2)
 
 ---
 
@@ -173,7 +173,7 @@ The `test_auto_actions_engine*.py` files named in earlier versions of this docum
 | `secure_me/save_floorplan_markers` | Save rooms, openings and sensor markers. Rooms and openings are validated by `_validate_floorplan_rooms` (since 2.5.1) |
 | `secure_me/delete_floorplan` | Remove the floorplan |
 
-**Storage:** The image is written to a file. The store keeps the metadata and markers. A base64 copy of the image is kept in the store and restored if the file is missing (`async_restore_floorplan_image_from_backup`). A legacy image file is migrated on startup.
+**Storage:** The image is written to `config/secure_me_private/floorplan.png`. Home Assistant does not serve that folder. The store keeps the metadata and markers, with the marker `secure_me_private/floorplan.png` instead of a URL. `get_floorplan` returns the image inline as a data URL, and only to admins. A base64 copy of the image is kept in the store and restored if the file is missing (`async_restore_floorplan_image_from_backup`). An image from `config/www/` or from the old `custom_components/` location is copied to the private folder on startup; the source is kept.
 
 **Offline Testability:** not applicable. The module uses Home Assistant APIs.  
 **Test Files:**
@@ -584,7 +584,7 @@ The real NFC tests are in `tests/test_nfc_tag_handling.py`. The old snippet was 
 
 **Maintained by:** Secure Me Team  
 **Last Updated:** 2026-12-13  
-**Status:** Production Ready (v2.5.1)  
+**Status:** Production Ready (v2.5.2)  
 **Test Coverage:** see CI (not re-verified locally)  
 **Code Quality:** Zero linting violations (Ruff), strict type hints (PEP 563)
 

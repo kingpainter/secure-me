@@ -1,6 +1,6 @@
 """WebSocket API — Floorplan commands for Secure Me."""
 
-# VERSION = "2.5.1"
+# VERSION = "2.5.2"
 from __future__ import annotations
 
 import base64
@@ -32,31 +32,41 @@ from .const import (
     DOMAIN,
     FLOORPLAN_DIR_NAME,
     FLOORPLAN_IMAGE_NAME,
+    FLOORPLAN_IMAGE_REF,
+    FLOORPLAN_LEGACY_WWW_DIR_NAME,
     FLOORPLAN_MAX_BYTES,
-    FLOORPLAN_URL_PATH,
-    FLOORPLAN_WWW_DIR_NAME,
+    FLOORPLAN_PRIVATE_DIR_NAME,
 )
 from .ws_helpers import _get_coordinator, _get_store
 
 _LOGGER = logging.getLogger(__name__)
 
-# v1.5.3: the floorplan image lives on disk under config/www/secure_me_floorplan/
-# and is served natively by HA under /local/ -- a path HACS never touches on
-# update, since www/ is user config data rather than integration code. Before
-# v1.5.3 the file lived under custom_components/secure_me/floorplan/, which a
-# HACS update always wipes and replaces along with the rest of the integration.
-# The store still only holds image metadata + per-sensor markers; the bytes
-# never go through the store except as the image_b64 backup safety net.
+# The floorplan image lives on disk under config/secure_me_private/. Home
+# Assistant does not serve that folder, so the image only leaves the server
+# through get_floorplan, which is admin-only and returns it inline as a data
+# URL. config/www/ (served under /local/ without login) is not used (B-10).
+# The store holds image metadata + per-sensor markers; the bytes only go
+# through the store as the image_b64 backup safety net.
 
 # PNG signature for header validation (8 bytes per the PNG spec).
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def _floorplan_paths(hass: HomeAssistant) -> tuple[str, str]:
-    """Return (directory, file_path) for the floorplan image on disk (www/)."""
-    www_dir = hass.config.path("www", FLOORPLAN_WWW_DIR_NAME)
-    floorplan_file = os.path.join(www_dir, FLOORPLAN_IMAGE_NAME)
-    return www_dir, floorplan_file
+    """Return (directory, file_path) for the floorplan image (private, not www/)."""
+    private_dir = hass.config.path(FLOORPLAN_PRIVATE_DIR_NAME)
+    floorplan_file = os.path.join(private_dir, FLOORPLAN_IMAGE_NAME)
+    return private_dir, floorplan_file
+
+
+def _legacy_www_floorplan_file(hass: HomeAssistant) -> str:
+    """Return the v1.5.3-2.5.1 public path under config/www/.
+
+    Only read by the one-time migration. It is never served or written to
+    going forward, and it is not deleted automatically (B-10 plan, step 3).
+    """
+    www_dir = hass.config.path("www", FLOORPLAN_LEGACY_WWW_DIR_NAME)
+    return os.path.join(www_dir, FLOORPLAN_IMAGE_NAME)
 
 
 def _legacy_floorplan_file(hass: HomeAssistant) -> str:
@@ -70,37 +80,78 @@ def _legacy_floorplan_file(hass: HomeAssistant) -> str:
 
 
 def _migrate_legacy_floorplan_file(hass: HomeAssistant) -> bool:
-    """One-time migration: move a pre-v1.5.3 file into www/ if present.
+    """One-time migration: copy an older floorplan image into the private folder.
 
-    Runs synchronously on the executor. Returns True if a file was moved.
-    No-op if the legacy file doesn't exist or the new location is already
-    populated (never overwrites a newer upload with an older legacy file).
+    Sources, in order: the v1.5.3-2.5.1 www/ file, then the pre-v1.5.3
+    custom_components/ file. The source is copied, never moved or deleted:
+    removing the public copy needs the owner's approval (B-10 plan, step 3).
+    Runs synchronously on the executor. Returns True if a file was copied.
+    No-op if the private file already exists or no valid source is found.
     """
-    legacy_file = _legacy_floorplan_file(hass)
-    if not os.path.isfile(legacy_file):
-        return False
-
-    www_dir, floorplan_file = _floorplan_paths(hass)
+    _, floorplan_file = _floorplan_paths(hass)
     if os.path.isfile(floorplan_file):
         return False
 
-    os.makedirs(www_dir, exist_ok=True)
+    source = None
+    for candidate in (_legacy_www_floorplan_file(hass), _legacy_floorplan_file(hass)):
+        if os.path.isfile(candidate):
+            source = candidate
+            break
+    if source is None:
+        return False
+
     try:
-        os.replace(legacy_file, floorplan_file)
+        with open(source, "rb") as fh:
+            data = fh.read()
     except OSError as err:
         _LOGGER.warning(
-            "Secure Me: failed to migrate legacy floorplan file %s -> %s (%s)",
-            legacy_file,
+            "Secure Me: could not read legacy floorplan %s (%s)", source, err
+        )
+        return False
+    if _read_png_dimensions(data) is None:
+        _LOGGER.warning(
+            "Secure Me: legacy floorplan %s is not a valid PNG -- not migrated", source
+        )
+        return False
+
+    private_dir = os.path.dirname(floorplan_file)
+    try:
+        os.makedirs(private_dir, exist_ok=True)
+        tmp_path = f"{floorplan_file}.{uuid.uuid4().hex}.tmp"
+        with open(tmp_path, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp_path, floorplan_file)
+    except OSError as err:
+        _LOGGER.warning(
+            "Secure Me: failed to copy legacy floorplan %s -> %s (%s)",
+            source,
             floorplan_file,
             err,
         )
         return False
     _LOGGER.info(
-        "Secure Me: migrated legacy floorplan image %s -> %s",
-        legacy_file,
+        "Secure Me: copied legacy floorplan image %s -> %s (source kept)",
+        source,
         floorplan_file,
     )
     return True
+
+
+def _read_floorplan_data_url(floorplan_file: str) -> str | None:
+    """Return the floorplan PNG as a data URL, or None if there is no file.
+
+    Runs on the executor. This is the only way the image leaves the server:
+    it is returned inside the admin-only get_floorplan response (B-10).
+    """
+    if not os.path.isfile(floorplan_file):
+        return None
+    try:
+        with open(floorplan_file, "rb") as fh:
+            data = fh.read()
+    except OSError as err:
+        _LOGGER.warning("Could not read floorplan image %s (%s)", floorplan_file, err)
+        return None
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
 
 
 def _read_png_dimensions(data: bytes) -> tuple[int, int] | None:
@@ -231,10 +282,9 @@ async def ws_get_floorplan(
     if fp:
         fp["arm_mode"] = arm_mode
 
-    # One-time migration: pick up a file left over from before v1.5.3 moved
-    # the floorplan image from custom_components/secure_me/floorplan/ to
-    # config/www/secure_me_floorplan/. No-op once migrated (or if there was
-    # never a legacy file to begin with).
+    # One-time migration: copy a file left over from v1.5.3-2.5.1 (www/) or
+    # from before v1.5.3 (custom_components/) into the private folder.
+    # No-op once migrated (or if there was never a legacy file to begin with).
     await hass.async_add_executor_job(_migrate_legacy_floorplan_file, hass)
 
     # Self-heal: if the store thinks an image exists but the file is gone
@@ -261,7 +311,7 @@ async def ws_get_floorplan(
             # making the whole floorplan config look "gone".
             try:
                 restored = await store.async_restore_floorplan_image_from_backup(
-                    FLOORPLAN_URL_PATH
+                    FLOORPLAN_IMAGE_REF
                 )
             except Exception as err:
                 _LOGGER.warning(
@@ -301,6 +351,14 @@ async def ws_get_floorplan(
                 )
                 await store.async_clear_floorplan_image()
             fp = store.get_floorplan()
+
+    # Hand the image out inline, as a data URL. This is the only path the
+    # image takes to the browser: there is no public URL (B-10).
+    if fp.get(ATTR_FLOORPLAN_IMAGE_URL):
+        _, floorplan_file = _floorplan_paths(hass)
+        fp[ATTR_FLOORPLAN_IMAGE_URL] = await hass.async_add_executor_job(
+            _read_floorplan_data_url, floorplan_file
+        )
 
     connection.send_result(msg["id"], fp)
 
@@ -384,7 +442,7 @@ async def ws_save_floorplan_image(
         return
 
     await store.async_save_floorplan_image(
-        FLOORPLAN_URL_PATH, width, height, image_b64=raw_b64
+        FLOORPLAN_IMAGE_REF, width, height, image_b64=raw_b64
     )
     _LOGGER.info(
         "Floorplan image saved (%dx%d, %d bytes) -> %s",
@@ -398,7 +456,7 @@ async def ws_save_floorplan_image(
         msg["id"],
         {
             "success": True,
-            ATTR_FLOORPLAN_IMAGE_URL: FLOORPLAN_URL_PATH,
+            ATTR_FLOORPLAN_IMAGE_URL: FLOORPLAN_IMAGE_REF,
             ATTR_FLOORPLAN_WIDTH: width,
             ATTR_FLOORPLAN_HEIGHT: height,
         },

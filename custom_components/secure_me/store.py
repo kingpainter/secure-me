@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "2.5.1"
+# VERSION = "2.5.2"
 import asyncio
 import base64
 import concurrent.futures
@@ -906,9 +906,9 @@ class SecureMeStore:
         self._schedule_save()
 
     # ─── Floorplan (v1.5.0) ───────────────────────────────────────────
-    # v1.5.3: the image itself is stored on disk under config/www/
-    # secure_me_floorplan/floorplan.png (served natively by HA under /local/
-    # -- see FLOORPLAN_URL_PATH in const.py), not under custom_components/,
+    # The image itself is stored on disk under config/secure_me_private/
+    # floorplan.png (never served directly; see FLOORPLAN_IMAGE_REF in const.py),
+    # not under custom_components/,
     # since HACS wipes and replaces that whole directory on every update.
     # The store only holds image metadata + per-sensor markers, plus the
     # image_b64 backup below -- now a safety net rather than the only thing
