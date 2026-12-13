@@ -512,7 +512,7 @@ export const FloorplanMixin = (base) => class extends base {
             </svg> Polygon
           </button>
           <button class="sm-btn ${this._floorplanDrawTool==='opening'?'primary':'ghost'} sm"
-                  data-fp-tool="opening" title="Marker dor eller vindue [O] (traek en linje)">
+                  data-fp-tool="opening" title="Markér dør eller vindue [O] (træk en linje)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <rect x="2" y="10" width="20" height="4" rx="1"/>
               <line x1="9" y1="10" x2="9" y2="14"/>
@@ -589,7 +589,7 @@ export const FloorplanMixin = (base) => class extends base {
         </span>
         Klik på et eksisterende rum for at redigere det.
         ${this._floorplanDrawTool === 'polygon' ? ' Dobbeltklik for at afslutte polygonen.' : ''}
-        ${this._floorplanDrawTool === 'opening' ? ' Traek en linje for at markere en dor eller et vindue. Klik paa markeringen for at slette den.' : ''}
+        ${this._floorplanDrawTool === 'opening' ? ' Træk en linje for at markere en dør eller et vindue. Klik på markeringen for at slette den.' : ''}
       </div>
     ` : "";
 
@@ -711,13 +711,13 @@ export const FloorplanMixin = (base) => class extends base {
           <div data-fp-sensor-picker
                data-fp-sensor-data="${encodeURIComponent(JSON.stringify(unassigned.map(s=>({eid:s.entity_id,name:s.name,dc:s.device_class||''}))))}">
             <input type="text" class="form-input" data-fp-sensor-search
-                   placeholder="+ Tilfoej sensor til rum..."
+                   placeholder="+ Tilføj sensor til rum..."
                    autocomplete="off"
                    style="width:100%;padding:8px 12px;font-size:13px;cursor:pointer;box-sizing:border-box">
           </div>
         ` : `
           <div style="font-size:12px;color:var(--sm-text-tertiary);font-style:italic">
-            Alle tilgaengelige sensorer er tildelt.
+            Alle tilgængelige sensorer er tildelt.
           </div>
         `}
       </div>
@@ -771,15 +771,15 @@ export const FloorplanMixin = (base) => class extends base {
         </div>
         <div style="margin-bottom:8px">
           <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:4px;font-weight:600">
-            Sensor (vises live ved aabning)
+            Sensor (vises live ved åbning)
           </div>
           ${sensorsEmpty ? `
             <div style="font-size:12px;color:var(--sm-warning,#f59e0b);padding:8px 10px;
                         background:rgba(245,158,11,0.1);border-radius:8px;margin-bottom:4px">
-              Sensorer ikke indlaedt endnu.
+              Sensorer ikke indlæst endnu.
               <button class="sm-btn ghost sm" data-fp-reload-sensors
                       style="margin-left:8px;padding:2px 8px;font-size:11px">
-                Genindlaes
+                Genindlæs
               </button>
             </div>
           ` : noOpeningSensors ? `
@@ -793,7 +793,7 @@ export const FloorplanMixin = (base) => class extends base {
           </select>
         </div>
         <div style="font-size:12px;color:var(--sm-text-tertiary)">
-          Klik paa markeringen paa kortet for at aendre type eller slette den.
+          Klik på markeringen på kortet for at ændre type eller slette den.
         </div>
       </div>
     `;

@@ -57,7 +57,7 @@ class TestModuleEntityExtraction:
 
         entities = []
         for attr in ("poe_switches", "cameras", "recording_entities",
-                     "locks", "lights", "climates", "media_players"):
+                     "locks", "lights", "media_players"):
             val = getattr(mod, attr, None)
             if isinstance(val, list):
                 entities.extend(val)
@@ -90,7 +90,7 @@ class TestModuleEntityExtraction:
         mod = MockModule()
         entities = []
         for attr in ("poe_switches", "cameras", "recording_entities",
-                     "locks", "lights", "climates", "media_players"):
+                     "locks", "lights", "media_players"):
             val = getattr(mod, attr, None)
             if isinstance(val, list):
                 entities.extend(val)
@@ -783,77 +783,3 @@ class TestTTSModuleMessageAggregation:
         assert "media_player.kitchen" in result["message"]
         assert "media_player.living" in result["message"]
 
-
-class TestClimateModule:
-    """Tests for the REAL ClimateModule (custom_components.secure_me.modules.climate).
-
-    This module had no dedicated test coverage at all before this session.
-    """
-
-    def _make_climate(self, hass, climates=None, away_temperature=None):
-        from custom_components.secure_me.modules.climate import ClimateModule
-        return ClimateModule(hass, {
-            "climates": climates or [], "away_temperature": away_temperature,
-        })
-
-    @pytest.mark.asyncio
-    async def test_available_climate_with_away_preset_passes(self, mock_hass):
-        mock_hass.set_state("climate.living", "heat", {
-            "preset_modes": ["home", "away"], "preset_mode": "home",
-            "current_temperature": 21, "temperature": 21,
-        })
-        mod = self._make_climate(mock_hass, climates=["climate.living"])
-        result = await mod.async_test()
-        assert result["success"] is True
-        info = result["details"]["climates"][0]
-        assert info["available"] is True
-        assert info["preset_modes"] == ["home", "away"]
-
-    @pytest.mark.asyncio
-    async def test_unavailable_climate_fails_test(self, mock_hass):
-        mock_hass.set_state("climate.living", "unavailable")
-        mod = self._make_climate(mock_hass, climates=["climate.living"])
-        result = await mod.async_test()
-        assert result["success"] is False
-        assert "Climate" in result["message"]
-
-    @pytest.mark.asyncio
-    async def test_climate_without_away_support_or_temperature_is_informational_only(self, mock_hass):
-        """No 'away' preset and no away_temperature configured -- this is a
-        non-fatal note, surfaced via results["warnings"] (like lock.py's
-        battery-low warning), not a test failure and not part of
-        results["message"] (which is reserved for real failures).
-        """
-        mock_hass.set_state("climate.living", "heat", {"preset_modes": ["home"]})
-        mod = self._make_climate(mock_hass, climates=["climate.living"])
-        result = await mod.async_test()
-        assert result["success"] is True
-        assert any("does not support away mode" in w for w in result["warnings"])
-
-    @pytest.mark.asyncio
-    async def test_climate_with_away_temperature_configured_no_warning(self, mock_hass):
-        mock_hass.set_state("climate.living", "heat", {"preset_modes": ["home"]})
-        mod = self._make_climate(mock_hass, climates=["climate.living"], away_temperature=16)
-        result = await mod.async_test()
-        assert result["message"] == "Climate module test passed"
-
-    @pytest.mark.asyncio
-    async def test_multiple_unavailable_climates_all_appear_in_summary_message(self, mock_hass):
-        """Regression: only the LAST issue used to survive in results['message']."""
-        mock_hass.set_state("climate.living", "unavailable")
-        mock_hass.set_state("climate.bedroom", "unavailable")
-        mod = self._make_climate(mock_hass, climates=["climate.living", "climate.bedroom"])
-        result = await mod.async_test()
-        assert "climate.living" in result["message"]
-        assert "climate.bedroom" in result["message"]
-
-    @pytest.mark.asyncio
-    async def test_missing_climate_state_handled_gracefully(self, mock_hass):
-        """Entity not in HA states at all -- must not raise, must report unavailable."""
-        mod = self._make_climate(mock_hass, climates=["climate.missing"])
-        result = await mod.async_test()
-        assert result["success"] is False
-        info = result["details"]["climates"][0]
-        assert info["available"] is False
-        assert info["current_temperature"] is None
-        assert info["preset_modes"] == []

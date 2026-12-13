@@ -21,7 +21,6 @@ from custom_components.secure_me.const import (
     MODULE_CAMERA,
     MODULE_LOCK,
     MODULE_LIGHTS,
-    MODULE_CLIMATE,
     MODULE_SIREN,
     MODULE_TTS,
     ZONE_TYPE_ENTRY,
@@ -84,9 +83,9 @@ class TestConstants:
 
     def test_all_modules_defined(self):
         modules = [MODULE_CAMERA, MODULE_LOCK, MODULE_LIGHTS,
-                   MODULE_CLIMATE, MODULE_SIREN, MODULE_TTS]
-        assert len(modules) == 6
-        assert len(set(modules)) == 6
+                   MODULE_SIREN, MODULE_TTS]
+        assert len(modules) == 5
+        assert len(set(modules)) == 5
 
     def test_all_zone_types_defined(self):
         zone_types = [ZONE_TYPE_ENTRY, ZONE_TYPE_INSTANT]

@@ -211,7 +211,6 @@ class SecureMeAlarmCard extends HTMLElement {
   _buildShell() {
     this.shadowRoot.innerHTML = `
       <style>
-        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap');
 
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
         :host { display: block; }

@@ -1,7 +1,7 @@
 """Regression tests for B-18: camera POE warm-up must not block arm dispatch.
 
 The camera used to sleep for poe_delay (default 120 s) inside async_arm, and
-ModuleDispatcher runs modules sequentially, so lock, lights, climate, siren
+ModuleDispatcher runs modules sequentially, so lock, lights, siren
 and TTS were not armed until the cameras had booted. These tests lock in that
 arm returns immediately, that the warm-up runs in the background, and that
 the warm-up is cancelled on disarm/shutdown.

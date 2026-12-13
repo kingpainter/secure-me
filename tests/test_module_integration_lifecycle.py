@@ -1,7 +1,7 @@
 """Phase C.1: Module Lifecycle Integration Tests
 
 Tests for module initialization, shutdown, cleanup, and state management
-across all 6 module types (Camera, Lock, Lights, Climate, Siren, TTS).
+across the 5 module types (Camera, Lock, Lights, Siren, TTS).
 
 Test count: 12 tests across 3 classes
 Architecture: Each module inherits from AlarmModule base class
@@ -17,7 +17,6 @@ from custom_components.secure_me.modules.base import AlarmModule
 from custom_components.secure_me.modules.camera import CameraModule
 from custom_components.secure_me.modules.lock import LockModule
 from custom_components.secure_me.modules.lights import LightsModule
-from custom_components.secure_me.modules.climate import ClimateModule
 from custom_components.secure_me.modules.siren import SirenModule
 from custom_components.secure_me.modules.tts import TTSModule
 
@@ -102,16 +101,15 @@ class TestModuleInitialization:
 
     @pytest.mark.asyncio
     async def test_all_modules_initialize(self, mock_hass):
-        """All 6 module types initialize successfully."""
+        """All 5 module types initialize successfully."""
         modules = [
             CameraModule(mock_hass, {"enabled": True}),
             LockModule(mock_hass, {"enabled": True, "locks": []}),
             LightsModule(mock_hass, {"enabled": True, "lights": []}),
-            ClimateModule(mock_hass, {"enabled": True, "climate_entities": []}),
             SirenModule(mock_hass, {"enabled": True, "sirens": []}),
             TTSModule(mock_hass, {"enabled": True, "tts_entity": "", "speaker_entity": ""}),
         ]
-        assert len(modules) == 6
+        assert len(modules) == 5
         for module in modules:
             assert module.enabled is True
             assert module.degraded is False

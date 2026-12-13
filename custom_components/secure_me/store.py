@@ -259,7 +259,6 @@ class SecureMeStore:
                 "camera": {"enabled": False, "entities": [], "config": {}},
                 "lock": {"enabled": False, "entities": [], "config": {}},
                 "lights": {"enabled": False, "entities": [], "config": {}},
-                "climate": {"enabled": False, "entities": [], "config": {}},
                 "siren": {"enabled": False, "entities": [], "config": {}},
                 "tts": {
                     "enabled": False,

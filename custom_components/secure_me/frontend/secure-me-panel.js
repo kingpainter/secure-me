@@ -12,7 +12,10 @@ const VERSION = "2.5.2";
 
 // === Styles ===
 const panelStyles = `
-  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@400;500&display=swap');
+  /* Hover states (replaces inline onmouseover/onmouseout, F-36: CSP-safe) */
+  .nfc-action-btn { border: 2px solid var(--sm-border); background: transparent; }
+  .nfc-action-btn:hover { border-color: var(--sm-accent); background: rgba(124,58,237,0.08); }
+  [data-lp-row]:hover { background: rgba(255,255,255,0.06); }
 
   :host {
     --sm-accent:     #7c3aed;
@@ -284,7 +287,6 @@ const TABS = [
   { key: "automations", label: "Handlinger", icon: "bell" },
   { key: "testing", label: "Test", icon: "flask" },
   { key: "special", label: "Special", icon: "shield" },
-  { key: "future", label: "Fremtid", icon: "rocket" },
 ];
 
 // Module definitions
@@ -292,7 +294,6 @@ const MODULE_DEFS = {
   camera: { name: "Kamera", icon: "camera", desc: "POE-styring & optagelse", color: "var(--sm-blue)", domain: "camera" },
   lock: { name: "Lås", icon: "lock", desc: "Smart låsestyring med automatisk gentagelse", color: "var(--sm-accent)", domain: "lock" },
   lights: { name: "Lys", icon: "bulb", desc: "Automatisk lys & alarmblink", color: "var(--sm-warning)", domain: "light" },
-  climate: { name: "Klima", icon: "thermo", desc: "Multi-zone opvarmning", color: "var(--sm-danger)", domain: "climate" },
   siren: { name: "Sirene", icon: "siren", desc: "Alarmlyd med failsafe", color: "var(--sm-danger)", domain: "siren" },
   tts: { name: "TTS", icon: "speaker", desc: "Danske talebeskeder", color: "var(--sm-purple)", domain: "tts" },
 };
@@ -301,6 +302,111 @@ const MODULE_DEFS = {
 // ===
 // MAIN PANEL ELEMENT
 // ===
+
+const toBool = (v) => v === true || v === "true";
+const toInt = (v) => parseInt(v) || 0;
+const toFloat = (v) => parseFloat(v) || 0;
+// data-camera-id -> cameraId (dataset key for a data-* attribute)
+const datasetKey = (attr) => attr.replace(/^data-/, "").replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+
+// Shared spec for the list-style module dialogs (camera, lock, siren).
+// Only data lives here; rendering and listeners are generic (F-38).
+const MODULE_LIST_SPECS = {
+  camera: {
+    moduleId: "camera",
+    listKey: "cameras",
+    idAttr: "data-camera-id",
+    domains: ["camera", "switch"],
+    openAction: "open-camera-config",
+    addAction: "add-camera",
+    removeAction: "remove-camera",
+    saveAction: "save-camera-config",
+    title: "Konfiguration af kameramodul",
+    addLabel: "Tilføj kamera",
+    emptyHtml: '<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">Ingen kameraer konfigureret. Klik "Tilføj kamera" for at starte.</div>',
+    listStyle: "",
+    newRow: () => ({ id: Date.now(), entity_id: "", poe_port: "", recording_mode: "continuous" }),
+    coerce: {},
+    invalidMsg: "Vælg en kamera-entitet for alle kameraer før du gemmer.",
+    successMsg: "Kamerakonfiguration gemt! Aktiv med det samme.",
+    toPayload: (rows) => ({
+      enabled: true,
+      cameras: rows.map((c) => ({
+        entity_id: c.entity_id,
+        poe_port: c.poe_port || null,
+        recording_mode: c.recording_mode || "continuous",
+      })),
+    }),
+    renderRow: "_renderCameraRow",
+    radio: true,
+  },
+  lock: {
+    moduleId: "lock",
+    listKey: "locks",
+    idAttr: "data-lock-id",
+    domains: ["lock"],
+    allEntities: true,
+    openAction: "open-lock-config",
+    addAction: "add-lock",
+    removeAction: "remove-lock",
+    saveAction: "save-lock-config",
+    title: "Konfiguration af låsemodul",
+    addLabel: "Tilføj lås",
+    listStyle: "display:flex;flex-direction:column;gap:12px;",
+    newRow: () => ({ id: Date.now(), entity_id: "", lock_on_arm: true, unlock_on_disarm: false, retry_attempts: 3, retry_delay: 5 }),
+    coerce: { lock_on_arm: toBool, unlock_on_disarm: toBool, retry_attempts: toInt, retry_delay: toInt },
+    invalidMsg: "Vælg en entitet for alle låse.",
+    successMsg: "Låsekonfiguration gemt! Aktiv med det samme.",
+    toPayload: (rows) => ({
+      enabled: true,
+      locks: rows.map((l) => ({
+        entity_id: l.entity_id,
+        lock_on_arm: l.lock_on_arm,
+        unlock_on_disarm: l.unlock_on_disarm,
+        retry_attempts: l.retry_attempts,
+        retry_delay: l.retry_delay,
+      })),
+    }),
+    renderRow: "_renderLockRow",
+    info: {
+      domain: "lock",
+      found: (n) => `Fandt ${n} låse-entitet(er) i Home Assistant`,
+      missing: "Ingen låse-entiteter fundet. Brug manuel søgning nedenfor for at tilføje en entitet.",
+    },
+    search: { attr: "data-lock-search", prop: "lockSearch", idAttr: "data-lock-id", domain: "lock", reset: true },
+  },
+  siren: {
+    moduleId: "siren",
+    listKey: "sirens",
+    idAttr: "data-siren-id",
+    domains: ["siren", "switch", "input_boolean"],
+    openAction: "open-siren-config",
+    addAction: "add-siren",
+    removeAction: "remove-siren",
+    saveAction: "save-siren-config",
+    title: "Konfiguration af sirenemodul",
+    addLabel: "Tilføj sirene",
+    emptyHtml: '<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">Ingen sirener konfigureret.</div>',
+    listStyle: "",
+    newRow: () => ({ id: Date.now(), entity_id: "", pattern: "continuous", duration: 300, volume: 100 }),
+    coerce: { duration: toInt, volume: toInt },
+    invalidMsg: "Vælg en sirene-entitet for alle sirener før du gemmer.",
+    successMsg: "Sirenekonfiguration gemt! Aktiv med det samme.",
+    toPayload: (rows) => ({
+      enabled: true,
+      sirens: rows.map((s) => ({
+        entity_id: s.entity_id,
+        pattern: s.pattern,
+        duration: s.duration,
+        volume: s.volume,
+      })),
+    }),
+    renderRow: "_renderSirenRow",
+    extraFooter: "_renderSirenTestButton",
+    extraAction: { action: "quick-test-siren", method: "_quickTestSiren" },
+  },
+};
+
 
 class SecureMePanelCore extends HTMLElement {
   constructor() {
@@ -336,9 +442,12 @@ class SecureMePanelCore extends HTMLElement {
     this._speakerProfiles = [];    // v1.4.3: speaker profiles
     this._cameraSaving   = false;  // prevents duplicate camera saves
     this._lockSaving     = false;
-    this._climateSaving  = false;
     this._sirenSaving    = false;
     this._lightsSaving   = false;
+    this._zoneSaving     = false;
+    this._userSaving     = false;
+    this._notifSaving    = false;
+    this._ttsSaving      = false;
     this._batteryOkExpanded = false;  // Collapsible: batteries >50%
     this._testHistoryExpanded = false; // Collapsible: test history older entries
     this._envExpanded = false;           // Collapsible: environmental sensors (default collapsed)
@@ -764,9 +873,6 @@ class SecureMePanelCore extends HTMLElement {
       this._testingDataLoading = true;
       this._loadTestingData().finally(() => { this._testingDataLoading = false; });
     }
-    if (tab === "future" && !this._availableEntities.camera) {
-      this._loadEntitiesByDomain('camera').then(() => this._render());
-    }
     // v1.5.0: lazy-load floorplan on first visit
     if (tab === "floorplan" && !this._floorplanLoaded && !this._floorplanLoading) {
       this._floorplanLoading = true;
@@ -1081,10 +1187,7 @@ class SecureMePanelCore extends HTMLElement {
 
       // Only rebuild if the dialog type changes or is being closed
       if (currentlyShown !== wantDialog) {
-        const dialogHtml = wantDialog === 'camera'  ? this._renderCameraDialog()
-          : wantDialog === 'lock'    ? this._renderLockDialog()
-          : wantDialog === 'climate' ? this._renderClimateDialog()
-          : wantDialog === 'siren'   ? this._renderSirenDialog()
+        const dialogHtml = MODULE_LIST_SPECS[wantDialog] ? this._renderModuleListDialog(wantDialog)
           : wantDialog === 'lights'  ? this._renderLightsDialog()
           : wantDialog === 'tts'          ? this._renderTTSDialog()
           : wantDialog === 'notification'  ? this._renderNotificationDialog()
@@ -1133,7 +1236,6 @@ class SecureMePanelCore extends HTMLElement {
       case "automations": return this._renderAutomations();
       case "testing": return this._renderTesting();
       case "special": return this._renderSpecialFeatures();
-      case "future": return this._renderFuture();
       default: return "";
     }
   }
@@ -1198,7 +1300,7 @@ class SecureMePanelCore extends HTMLElement {
           <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
             <button class="sm-btn ghost sm ${s.allow_open ? 'active' : ''}"
                     data-allow-open="${s.entity_id}"
-                    title="Allow Open: sensor ignoreres ved arming (permanent bypass)"
+                    title="Tillad åben: sensor ignoreres ved tilkobling (permanent bypass)"
                     style="padding:3px 8px;font-size:11px;${s.allow_open ? 'color:var(--sm-warning,#f59e0b);border-color:var(--sm-warning,#f59e0b)' : 'color:var(--sm-text-tertiary)'}">
               ${icon("unlock")} Allow Open
             </button>
@@ -1584,6 +1686,10 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveZone() {
+    return this._withSaving("_zoneSaving", () => this._doSaveZone());
+  }
+
+  async _doSaveZone() {
     const root = this.shadowRoot;
     const name = root.querySelector('#zone-name')?.value?.trim();
     const type = root.querySelector('#zone-type')?.value || 'entry';
@@ -1949,6 +2055,10 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveUser() {
+    return this._withSaving("_userSaving", () => this._doSaveUser());
+  }
+
+  async _doSaveUser() {
     const root = this.shadowRoot;
     const name        = root.querySelector('#user-name')?.value?.trim();
     const code        = root.querySelector('#user-code')?.value?.trim();
@@ -2070,10 +2180,8 @@ class SecureMePanelCore extends HTMLElement {
             <div style="display:flex;gap:8px;flex-direction:column">
               ${actions.map(a => `
                 <button class="nfc-action-btn" data-nfc-action="${a.value}" 
-                  style="padding:12px;border-radius:8px;border:2px solid var(--sm-border);background:transparent;
-                  color:var(--sm-text);cursor:pointer;font-weight:500;transition:all 0.2s"
-                  onmouseover="this.style.borderColor='var(--sm-accent)';this.style.background='rgba(124,58,237,0.08)'"
-                  onmouseout="this.style.borderColor='var(--sm-border)';this.style.background='transparent'">
+                  style="padding:12px;border-radius:8px;
+                  color:var(--sm-text);cursor:pointer;font-weight:500;transition:all 0.2s">
                   ${a.label}
                 </button>
               `).join('')}
@@ -2492,9 +2600,6 @@ class SecureMePanelCore extends HTMLElement {
       ` : `
         <div class="section-header">
           <h3 class="section-title">Automatiseringer</h3>
-          <button class="sm-btn primary sm" data-action="add-automation">
-            ${icon("plus")} Tilføj automatisering
-          </button>
         </div>
         ${Object.entries(automations).map(([id, a]) => `
           <div class="sm-card" style="padding:16px;opacity:${a.enabled ? 1 : 0.5}">
@@ -2521,14 +2626,6 @@ class SecureMePanelCore extends HTMLElement {
           </div>
         `).join("") || '<div class="sm-card" style="text-align:center;color:var(--sm-text-secondary)">Ingen automatiseringer oprettet endnu.</div>'}
 
-        <div class="info-card info">
-          
-          <div style="flex:1">
-            <div class="info-title" style="color:var(--sm-blue)">Blueprints</div>
-            <div class="info-text">Brug færdige blueprints til alarmlys, sirenstyring og mere</div>
-          </div>
-          <button class="sm-btn default sm">Gennemse</button>
-        </div>
       `}
     `;
     this._automationsRenderKey   = aCacheKey;
@@ -2841,72 +2938,6 @@ class SecureMePanelCore extends HTMLElement {
   // ===
   // PLACEHOLDER TAB
   // ===
-  _renderFuture() {
-    return `
-      <div class="section-header">
-        <h3 class="section-title">Fremtid & Avanceret</h3>
-        <span class="badge" style="background:var(--sm-purple-dim);color:var(--sm-purple)">Roadmap</span>
-      </div>
-
-      <!-- Home Alone Mode roadmap card -->
-      <div class="sm-card" style="padding:16px;margin-bottom:16px;border-color:var(--sm-purple);opacity:0.85">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
-          <div style="width:38px;height:38px;border-radius:10px;background:var(--sm-purple-dim);
-                      display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--sm-purple)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
-          </div>
-          <div style="flex:1">
-            <div style="font-size:14px;font-weight:600;color:var(--sm-purple)">Alene-tilstand</div>
-            <div style="font-size:12px;color:var(--sm-text-secondary);margin-top:2px">
-              Dedikeret tilkoblingstilstand til når børn er hjemme alene
-            </div>
-          </div>
-          <span class="badge" style="background:var(--sm-purple-dim);color:var(--sm-purple)">v1.4.3</span>
-        </div>
-        <div style="font-size:12px;color:var(--sm-text-secondary);line-height:1.6;padding:10px 12px;
-                    background:rgba(0,0,0,0.2);border-radius:8px">
-          En fuld alarmtilstand ved siden af Borte, Hjemme, Nat og Ferie.
-          Kameraer aktiveres ved tilkobling. Dørsensorer sender push-notifikationer med et kamera-snapshot
-          og handlingsknapper (f.eks. &ldquo;Hvor skal du hen?&rdquo;).
-          Bevægelsessensorer viser live bevægelse på tværs af rum &mdash; kun visuelt, udløser ikke alarm.
-          TTS-højtaler pr. dør kan konfigureres til stemmefeedback i det nærmeste rum.
-        </div>
-      </div>
-
-      <!-- Fake Presence roadmap note -->
-      <div class="sm-card" style="padding:16px;margin-bottom:16px;opacity:0.7">
-        <div style="display:flex;align-items:center;gap:12px">
-          <div style="width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,0.06);
-                      display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--sm-text-tertiary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="12"/>
-              <line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
-          </div>
-          <div style="flex:1">
-            <div style="font-size:14px;font-weight:600">Fake Presence</div>
-            <div style="font-size:12px;color:var(--sm-text-secondary);margin-top:2px">
-              Til/fra-knap findes under Sensorer-fanen
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="sm-card" style="padding:20px;text-align:center;opacity:0.6">
-        <div style="font-size:13px;color:var(--sm-text-secondary);margin-bottom:8px">Kommer snart</div>
-        <div style="font-size:12px;color:var(--sm-text-tertiary)">
-          Kæledyrsimmunitet &bull; AI-persongenkendelse &bull; Husplan med live bevægelse &bull; Cloud-synkronisering &bull; Stemmestyring
-        </div>
-      </div>
-    `;
-  }
-
   // ===
   // TAB: TESTING
   // ===
@@ -3286,7 +3317,7 @@ class SecureMePanelCore extends HTMLElement {
 
           <div class="form-group">
             <label class="form-label">Tidsplan</label>
-            <select class="form-select" id="sched-mode" onchange="this.getRootNode().host._onSchedModeChange(this.value)">
+            <select class="form-select" id="sched-mode">
               <option value="weekly"   ${(sched.mode || 'weekly') === 'weekly'   ? 'selected' : ''}>Ugentlig - bestemt ugedag</option>
               <option value="interval" ${sched.mode === 'interval' ? 'selected' : ''}>Hver N. uge - altid søndag</option>
               <option value="daily"    ${sched.mode === 'daily'    ? 'selected' : ''}>Dagligt</option>
@@ -3359,6 +3390,10 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveSchedTest() {
+    return this._withSaving("_schedSaving", () => this._doSaveSchedTest());
+  }
+
+  async _doSaveSchedTest() {
     const root = this.shadowRoot;
     const name        = root.querySelector('#sched-name')?.value?.trim();
     const testType    = root.querySelector('#sched-test-type')?.value || 'quick';
@@ -3373,9 +3408,6 @@ class SecureMePanelCore extends HTMLElement {
     const testId      = this._schedTemp?._id || '';
 
     if (!name) { this._toast('Indtast et navn.', 'warning'); return; }
-    // F-4: block double-submit and declare the button once for both branches
-    if (this._schedSaving) return;
-    this._schedSaving = true;
     const saveBtn = root.querySelector("[data-action='save-sched-test']");
     if (saveBtn) { saveBtn.disabled = true; }
 
@@ -3390,12 +3422,7 @@ class SecureMePanelCore extends HTMLElement {
       last_result: this._schedTemp?.last_result || null,
     };
 
-    let result;
-    try {
-      result = await this._callWS('save_scheduled_test', { test_id: testId, config });
-    } finally {
-      this._schedSaving = false;
-    }
+    const result = await this._callWS('save_scheduled_test', { test_id: testId, config });
     if (result?.success) {
       this._showDialog = null;
       this._schedTemp  = null;
@@ -3833,60 +3860,6 @@ class SecureMePanelCore extends HTMLElement {
     return this._allEntities;
   }
 
-  // === Camera Config Dialog ===
-  async _openCameraConfig() {
-    // Load available entities
-    await this._loadEntitiesByDomain('camera');
-    await this._loadEntitiesByDomain('switch');
-    
-    // Initialize temp config from current module config
-    const currentConfig = this._data.modules.camera || {};
-    this._tempConfig = {
-      cameras: currentConfig.cameras || []
-    };
-    
-    // Ensure at least one camera for new config
-    if (this._tempConfig.cameras.length === 0) {
-      this._tempConfig.cameras.push({
-        id: Date.now(),
-        entity_id: '',
-        poe_port: '',
-        recording_mode: 'continuous'
-      });
-    } else {
-      // Add IDs if missing
-      this._tempConfig.cameras = this._tempConfig.cameras.map((cam, idx) => ({
-        ...cam,
-        id: cam.id || Date.now() + idx
-      }));
-    }
-    
-    this._showDialog = 'camera';
-    this._render();
-  }
-
-  _addCameraRow() {
-    this._tempConfig.cameras.push({
-      id: Date.now(),
-      entity_id: '',
-      poe_port: '',
-      recording_mode: 'continuous'
-    });
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _removeCameraRow(id) {
-    this._tempConfig.cameras = this._tempConfig.cameras.filter(c => c.id !== id);
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _updateCameraField(id, field, value) {
-    const camera = this._tempConfig.cameras.find(c => c.id === id);
-    if (camera) {
-      camera[field] = value;
-    }
-  }
-
   // F-1: one place for the double-submit guard. The flag is always cleared in
   // `finally`, so an error can no longer leave a save button locked.
   async _withSaving(flag, fn) {
@@ -3898,43 +3871,6 @@ class SecureMePanelCore extends HTMLElement {
       this[flag] = false;
     }
   }
-
-  async _saveCameraConfig() {
-    return this._withSaving('_cameraSaving', () => this._doSaveCameraConfig());
-  }
-
-  async _doSaveCameraConfig() {
-    // Validation
-    const invalid = this._tempConfig.cameras.filter(c => !c.entity_id);
-    if (invalid.length > 0) {
-      this._toast('Vælg en kamera-entitet for alle kameraer før du gemmer.', 'warning'); return;
-    }
-    // Build config
-    const config = {
-      enabled: true,
-      cameras: this._tempConfig.cameras.map(c => ({
-        entity_id: c.entity_id,
-        poe_port: c.poe_port || null,
-        recording_mode: c.recording_mode || 'continuous'
-      }))
-    };
-    
-    // Save via WebSocket
-    const result = await this._callWS('save_module', {
-      module_id: 'camera',
-      config: config
-    });
-    
-    if (result && result.success !== false) {
-      this._showDialog = null;
-      this._tempConfig = null;
-      await this._loadData();
-      this._toast('Kamerakonfiguration gemt! Aktiv med det samme.', 'success');
-    } else {
-      this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error');
-    }
-  }
-
   // Escape closes the topmost open dialog by clicking its own cancel/close
   // button, so each dialog keeps its own close logic. Bound once per element.
   // Skipped while a confirm dialog is open (it handles Escape itself).
@@ -3956,7 +3892,6 @@ class SecureMePanelCore extends HTMLElement {
       }
     });
   }
-
   _cancelDialog() {
     this._showDialog = null;
     this._tempConfig = null;
@@ -3964,42 +3899,169 @@ class SecureMePanelCore extends HTMLElement {
     this._render();
   }
 
-  _renderCameraDialog() {
-    const cameras = this._tempConfig?.cameras || [];
-    const availableCameras = this._availableEntities.camera || [];
-    const availableSwitches = this._availableEntities.switch || [];
-    
+  // === Generic list-module configuration (camera, lock, siren) ===
+
+  async _openModuleListConfig(key) {
+    const spec = MODULE_LIST_SPECS[key];
+    for (const d of spec.domains) await this._loadEntitiesByDomain(d);
+    if (spec.allEntities) await this._loadAllEntities();
+    const current = this._data.modules?.[spec.moduleId] || {};
+    const rows = (current[spec.listKey] || []).map((r, i) => ({ ...r, id: r.id || Date.now() + i }));
+    if (rows.length === 0) rows.push(spec.newRow());
+    this._tempConfig = { [spec.listKey]: rows };
+    if (spec.search?.reset) this[`_${spec.search.prop}`] = "";
+    this._showDialog = key;
+    this._render();
+  }
+
+  _renderModuleListDialog(key) {
+    const spec = MODULE_LIST_SPECS[key];
+    const rows = this._tempConfig?.[spec.listKey] || [];
+    const list = rows.length === 0 && spec.emptyHtml
+      ? spec.emptyHtml
+      : rows.map((r, idx) => this[spec.renderRow](r, idx)).join("");
+    const listStyle = spec.listStyle ? ` style="${spec.listStyle}"` : "";
     return `
       <div class="config-dialog-overlay">
         <div class="config-dialog">
           <div class="dialog-header">
-            
-            <div class="dialog-title">Konfiguration af kameramodul</div>
+            <div class="dialog-title">${spec.title}</div>
             <button class="dialog-close" data-action="close-dialog">${icon("close")}</button>
           </div>
-          
-          <button class="add-item-btn" data-action="add-camera">
-            ${icon("plus")} Tilføj kamera
+
+          ${spec.info ? this._renderModuleInfoCard(spec) : ""}
+
+          <button class="add-item-btn" data-action="${spec.addAction}">
+            ${icon("plus")} ${spec.addLabel}
           </button>
-          
-          <div class="item-list">
-            ${cameras.length === 0 ? 
-              '<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">Ingen kameraer konfigureret. Klik "Tilføj kamera" for at starte.</div>' :
-              cameras.map((cam, idx) => this._renderCameraRow(cam, idx)).join('')
-            }
-          </div>
-          
+
+          <div class="item-list"${listStyle}>${list}</div>
+
           <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">
-              Annuller
-            </button>
-            <button class="btn-dialog save" data-action="save-camera-config">
-              Gem konfiguration
-            </button>
+            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
+            ${spec.extraFooter ? this[spec.extraFooter]() : ""}
+            <button class="btn-dialog save" data-action="${spec.saveAction}">Gem konfiguration</button>
           </div>
         </div>
       </div>
     `;
+  }
+
+  _renderModuleInfoCard(spec) {
+    const n = (this._availableEntities[spec.info.domain] || []).length;
+    return `
+          <div class="info-card ${n > 0 ? "success" : "warning"}">
+            ${n > 0
+              ? `<span style="color:var(--sm-accent)">${icon("check")}</span><div>${spec.info.found(n)}</div>`
+              : `<span style="color:var(--sm-warning)">${icon("warn")}</span><div>${spec.info.missing}</div>`
+            }
+          </div>`;
+  }
+
+  _renderSirenTestButton() {
+    return `
+            <button class="sm-btn ghost-outlined" data-action="quick-test-siren"
+                    ${this._sirenTestRunning ? "disabled" : ""}
+                    style="font-size:12px;padding:6px 12px;display:flex;align-items:center;gap:5px">
+              ${icon("siren")} ${this._sirenTestRunning ? "Tester..." : "Test lyd"}
+            </button>`;
+  }
+
+  _addModuleListRow(key) {
+    const spec = MODULE_LIST_SPECS[key];
+    this._tempConfig[spec.listKey].push(spec.newRow());
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
+  }
+
+  _removeModuleListRow(key, id) {
+    const spec = MODULE_LIST_SPECS[key];
+    this._tempConfig[spec.listKey] = this._tempConfig[spec.listKey].filter((r) => r.id !== id);
+    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
+  }
+
+  _updateModuleListField(key, id, field, value) {
+    const spec = MODULE_LIST_SPECS[key];
+    const row = (this._tempConfig?.[spec.listKey] || []).find((r) => r.id === id);
+    if (!row) return;
+    const coerce = spec.coerce[field];
+    row[field] = coerce ? coerce(value) : value;
+  }
+
+  async _saveModuleList(key) {
+    return this._withSaving(`_${key}Saving`, () => this._doSaveModuleList(key));
+  }
+
+  async _doSaveModuleList(key) {
+    const spec = MODULE_LIST_SPECS[key];
+    const rows = this._tempConfig[spec.listKey];
+    if (rows.some((r) => !r.entity_id)) {
+      this._toast(spec.invalidMsg, "warning");
+      return;
+    }
+    const result = await this._callWS("save_module", { module_id: spec.moduleId, config: spec.toPayload(rows) });
+    if (result && result.success !== false) {
+      this._showDialog = null;
+      this._tempConfig = null;
+      await this._loadData();
+      this._toast(spec.successMsg, "success");
+    } else {
+      this._toast("Kunne ikke gemme: " + (result?.error || "Ukendt fejl"), "error");
+    }
+  }
+
+  // Binds every listener for the four list dialogs. Called once per dialog build.
+  _wireModuleListDialog(root) {
+    // Entity search: filters the select options live (camera and siren)
+    root.querySelectorAll(".entity-search[data-search-target]").forEach((input) => {
+      input.addEventListener("keyup", () => {
+        const select = root.querySelector(`#${input.dataset.searchTarget}`);
+        if (!select) return;
+        const filter = input.value.toLowerCase();
+        select.querySelectorAll("option").forEach((option) => {
+          if (option.value === "") {
+            option.style.display = "";
+            return;
+          }
+          option.style.display = option.textContent.toLowerCase().includes(filter) ? "" : "none";
+        });
+      });
+    });
+
+    for (const [key, spec] of Object.entries(MODULE_LIST_SPECS)) {
+      const ds = datasetKey(spec.idAttr);
+      root.querySelectorAll(`[data-action='${spec.addAction}']`).forEach((b) =>
+        b.addEventListener("click", () => this._addModuleListRow(key)));
+      root.querySelectorAll(`[data-action='${spec.saveAction}']`).forEach((b) =>
+        b.addEventListener("click", () => this._saveModuleList(key)));
+      root.querySelectorAll(`[data-action='${spec.removeAction}']`).forEach((b) =>
+        b.addEventListener("click", () => this._removeModuleListRow(key, parseInt(b.dataset[ds]))));
+      // Fields: selects, number inputs and checkboxes in each row
+      root.querySelectorAll(`select[${spec.idAttr}], input[${spec.idAttr}]`).forEach((el) =>
+        el.addEventListener("change", () =>
+          this._updateModuleListField(key, parseInt(el.dataset[ds]), el.dataset.field,
+            el.type === "checkbox" ? el.checked : el.value)));
+      if (spec.radio) {
+        root.querySelectorAll(`.radio-option[${spec.idAttr}]`).forEach((option) =>
+          option.addEventListener("click", () => {
+            const id = parseInt(option.dataset[ds]);
+            this._updateModuleListField(key, id, option.dataset.field, option.dataset.value);
+            root.querySelectorAll(`.radio-option[${spec.idAttr}="${id}"]`).forEach((opt) => opt.classList.remove("selected"));
+            option.classList.add("selected");
+            const radio = option.querySelector('input[type="radio"]');
+            if (radio) radio.checked = true;
+          }));
+      }
+      if (spec.search) {
+        this._wireEntitySearchFilter(root, {
+          searchAttr: spec.search.attr, searchProp: spec.search.prop,
+          idAttr: spec.search.idAttr, domain: spec.search.domain,
+        });
+      }
+      if (spec.extraAction) {
+        root.querySelectorAll(`[data-action='${spec.extraAction.action}']`).forEach((b) =>
+          b.addEventListener("click", () => this[spec.extraAction.method]()));
+      }
+    }
   }
 
   _renderCameraRow(camera, idx) {
@@ -4092,406 +4154,6 @@ class SecureMePanelCore extends HTMLElement {
     `;
   }
 
-  // === Lock Config Dialog ===
-  async _openLockConfig() {
-    await this._loadEntitiesByDomain('lock');
-    await this._loadAllEntities();
-    const currentConfig = this._data.modules?.lock || {};
-    this._tempConfig = {
-      locks: (currentConfig.locks || []).map((l, i) => ({...l, id: l.id || Date.now() + i}))
-    };
-    if (this._tempConfig.locks.length === 0) {
-      this._tempConfig.locks.push({ id: Date.now(), entity_id: '', lock_on_arm: true, unlock_on_disarm: false, retry_attempts: 3, retry_delay: 5 });
-    }
-    this._lockSearch = '';
-    this._showDialog = 'lock';
-    this._render();
-  }
-
-  _addLockRow() {
-    this._tempConfig.locks.push({ id: Date.now(), entity_id: '', lock_on_arm: true, unlock_on_disarm: false, retry_attempts: 3, retry_delay: 5 });
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _removeLockRow(id) {
-    this._tempConfig.locks = this._tempConfig.locks.filter(l => l.id !== id);
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _updateLockField(id, field, value) {
-    const l = this._tempConfig.locks.find(l => l.id === id);
-    if (!l) return;
-    if (field === 'lock_on_arm' || field === 'unlock_on_disarm') l[field] = (value === true || value === 'true');
-    else if (field === 'retry_attempts' || field === 'retry_delay') l[field] = parseInt(value) || 0;
-    else l[field] = value;
-  }
-
-  async _saveLockConfig() {
-    return this._withSaving('_lockSaving', () => this._doSaveLockConfig());
-  }
-
-  async _doSaveLockConfig() {
-    const invalid = this._tempConfig.locks.filter(l => !l.entity_id);
-    if (invalid.length > 0) { this._toast('Vælg en entitet for alle låse.', 'warning'); return; }
-    const config = { enabled: true, locks: this._tempConfig.locks.map(l => ({ entity_id: l.entity_id, lock_on_arm: l.lock_on_arm, unlock_on_disarm: l.unlock_on_disarm, retry_attempts: l.retry_attempts, retry_delay: l.retry_delay })) };
-    const result = await this._callWS('save_module', { module_id: 'lock', config });
-    if (result && result.success !== false) {
-      this._showDialog = null; this._tempConfig = null; await this._loadData();
-      this._toast('Låsekonfiguration gemt! Aktiv med det samme.', 'success');
-    } else { this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error'); }
-  }
-
-  _renderLockDialog() {
-    const locks = this._tempConfig?.locks || [];
-    const domainLocks = this._availableEntities.lock || [];
-    const allEntities = this._allEntities || [];
-    const search = (this._lockSearch || '').toLowerCase();
-    const filtered = search.length > 1
-      ? allEntities.filter(e => e.name.toLowerCase().includes(search) || e.entity_id.toLowerCase().includes(search)).slice(0, 20)
-      : domainLocks;
-
-    return `
-      <div class="config-dialog-overlay">
-        <div class="config-dialog">
-          <div class="dialog-header">
-            <div class="dialog-title">Konfiguration af låsemodul</div>
-            <button class="dialog-close" data-action="close-dialog">${icon("close")}</button>
-          </div>
-
-          <div class="info-card ${domainLocks.length > 0 ? 'success' : 'warning'}">
-            ${domainLocks.length > 0
-              ? `<span style="color:var(--sm-accent)">${icon("check")}</span><div>Fandt ${domainLocks.length} låse-entitet(er) i Home Assistant</div>`
-              : `<span style="color:var(--sm-warning)">${icon("warn")}</span><div>Ingen låse-entiteter fundet. Brug manuel søgning nedenfor for at tilføje en entitet.</div>`
-            }
-          </div>
-
-          <button class="add-item-btn" data-action="add-lock">
-            ${icon("plus")} Add Lock
-          </button>
-
-          <div class="item-list" style="display:flex;flex-direction:column;gap:12px;">
-          ${locks.map((lock, idx) => `
-          <div style="background:rgba(255,255,255,0.05);border:1px solid var(--sm-border,#333);border-radius:10px;padding:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-              <span style="font-weight:600;font-size:14px;color:var(--sm-text,#fff);">Lock ${idx + 1}</span>
-              <button data-action="remove-lock" data-lock-id="${lock.id}" style="background:rgba(255,69,58,0.15);border:1px solid #ff453a;color:#ff453a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;">Fjern</button>
-            </div>
-
-            <div style="margin-bottom:12px;">
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:6px;">Entitet</label>
-              ${lock.entity_id ? `<div style="padding:8px 12px;background:rgba(52,199,89,0.1);border:1px solid rgba(52,199,89,0.3);border-radius:6px;font-size:13px;color:#34c759;margin-bottom:6px;"> ${lock.entity_id}</div>` : ''}
-              <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-                <input type="text" placeholder="Search entities (type 2+ chars)..." 
-                  data-lock-search="${lock.id}"
-                  style="flex:1;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;" 
-                  value="${search}">
-              </div>
-              <select data-lock-id="${lock.id}" data-field="entity_id" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                <option value="">-- Vælg entitet --</option>
-                ${filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === lock.entity_id ? 'selected' : ''}>${e.name} (${e.entity_id})</option>`).join('')}
-                ${!filtered.find(e => e.entity_id === lock.entity_id) && lock.entity_id ? `<option value="${lock.entity_id}" selected>${lock.entity_id}</option>` : ''}
-              </select>
-            </div>
-
-            <div style="margin-bottom:12px;">
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:8px;">Adfærd</label>
-              <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;">
-                <input type="checkbox" data-lock-id="${lock.id}" data-field="lock_on_arm" ${lock.lock_on_arm ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
-                <span style="font-size:13px;color:var(--sm-text,#fff);">Lås når alarmen tilkobles</span>
-              </label>
-              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-                <input type="checkbox" data-lock-id="${lock.id}" data-field="unlock_on_disarm" ${lock.unlock_on_disarm ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
-                <span style="font-size:13px;color:var(--sm-text,#fff);">Lås op når alarmen frakobles</span>
-              </label>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Antal forsøg</label>
-                <input type="number" min="0" max="10" data-lock-id="${lock.id}" data-field="retry_attempts" value="${lock.retry_attempts}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
-              </div>
-              <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Gentagelsesforsinkelse (sek.)</label>
-                <input type="number" min="0" max="60" data-lock-id="${lock.id}" data-field="retry_delay" value="${lock.retry_delay}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
-              </div>
-            </div>
-          </div>`).join('')}
-        </div>
-
-          <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
-            <button class="btn-dialog save" data-action="save-lock-config">Gem konfiguration</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  // === Climate Config Dialog ===
-  async _openClimateConfig() {
-    await this._loadEntitiesByDomain('climate');
-    await this._loadAllEntities();
-    const cur = this._data.modules?.climate || {};
-    this._tempConfig = {
-      thermostats: (cur.thermostats || []).map((t, i) => ({...t, id: t.id || Date.now() + i}))
-    };
-    if (this._tempConfig.thermostats.length === 0) {
-      this._tempConfig.thermostats.push({ id: Date.now(), entity_id: '', arm_mode: 'eco', disarm_mode: 'heat', eco_temp: 18, comfort_temp: 22 });
-    }
-    this._showDialog = 'climate';
-    this._render();
-  }
-
-  _addClimateRow() {
-    this._tempConfig.thermostats.push({ id: Date.now(), entity_id: '', arm_mode: 'eco', disarm_mode: 'heat', eco_temp: 18, comfort_temp: 22 });
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _removeClimateRow(id) {
-    this._tempConfig.thermostats = this._tempConfig.thermostats.filter(t => t.id !== id);
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _updateClimateField(id, field, value) {
-    const t = this._tempConfig.thermostats.find(t => t.id === id);
-    if (!t) return;
-    if (field === 'eco_temp' || field === 'comfort_temp') t[field] = parseFloat(value) || 0;
-    else t[field] = value;
-  }
-
-  async _saveClimateConfig() {
-    return this._withSaving('_climateSaving', () => this._doSaveClimateConfig());
-  }
-
-  async _doSaveClimateConfig() {
-    const invalid = this._tempConfig.thermostats.filter(t => !t.entity_id);
-    if (invalid.length > 0) { this._toast('Vælg en entitet for alle termostater.', 'warning'); return; }
-    const config = { enabled: true, thermostats: this._tempConfig.thermostats.map(t => ({ entity_id: t.entity_id, arm_mode: t.arm_mode, disarm_mode: t.disarm_mode, eco_temp: t.eco_temp, comfort_temp: t.comfort_temp })) };
-    const result = await this._callWS('save_module', { module_id: 'climate', config });
-    if (result && result.success !== false) {
-      this._showDialog = null; this._tempConfig = null; await this._loadData();
-      this._toast('Klimakonfiguration gemt! Aktiv med det samme.', 'success');
-    } else { this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error'); }
-  }
-
-  _renderClimateDialog() {
-    const thermostats = this._tempConfig?.thermostats || [];
-    const domainEntities = this._availableEntities.climate || [];
-    const allEntities = this._allEntities || [];
-
-    return `
-      <div class="config-dialog-overlay">
-        <div class="config-dialog">
-          <div class="dialog-header">
-            <div class="dialog-title">Konfiguration af klimamodul</div>
-            <button class="dialog-close" data-action="close-dialog">${icon("close")}</button>
-          </div>
-
-          <div class="info-card ${domainEntities.length > 0 ? 'success' : 'warning'}">
-            ${domainEntities.length > 0
-              ? `<span style="color:var(--sm-accent)">${icon("check")}</span><div>Fandt ${domainEntities.length} klima-entitet(er) i Home Assistant</div>`
-              : `<span style="color:var(--sm-warning)">${icon("warn")}</span><div>Ingen klima-entiteter fundet. Brug manuel søgning for at tilføje en entitet.</div>`
-            }
-          </div>
-
-          <button class="add-item-btn" data-action="add-climate">
-            ${icon("plus")} Add Thermostat
-          </button>
-
-          <div class="item-list" style="display:flex;flex-direction:column;gap:12px;">
-          ${thermostats.map((t, idx) => `
-          <div style="background:rgba(255,255,255,0.05);border:1px solid var(--sm-border,#333);border-radius:10px;padding:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-              <span style="font-weight:600;font-size:14px;color:var(--sm-text,#fff);">Thermostat ${idx + 1}</span>
-              <button data-action="remove-climate" data-climate-id="${t.id}" style="background:rgba(255,69,58,0.15);border:1px solid #ff453a;color:#ff453a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;">Fjern</button>
-            </div>
-
-            <div style="margin-bottom:12px;">
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:6px;">Entitet</label>
-              ${t.entity_id ? `<div style="padding:8px 12px;background:rgba(52,199,89,0.1);border:1px solid rgba(52,199,89,0.3);border-radius:6px;font-size:13px;color:#34c759;margin-bottom:6px;"> ${t.entity_id}</div>` : ''}
-              <input type="text" placeholder="Search entities (type 2+ chars for all, or leave blank for climate only)..."
-                data-climate-search="${t.id}"
-                style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;margin-bottom:6px;">
-              <select data-climate-id="${t.id}" data-field="entity_id" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                <option value="">-- Vælg entitet --</option>
-                ${domainEntities.map(e => `<option value="${e.entity_id}" ${e.entity_id === t.entity_id ? 'selected' : ''}>${e.name} (${e.entity_id})</option>`).join('')}
-                ${!domainEntities.find(e => e.entity_id === t.entity_id) && t.entity_id ? `<option value="${t.entity_id}" selected>${t.entity_id}</option>` : ''}
-              </select>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-              <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Når tilkoblet</label>
-                <select data-climate-id="${t.id}" data-field="arm_mode" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                  <option value="off" ${t.arm_mode==='off'?'selected':''}>Sluk</option>
-                  <option value="eco" ${t.arm_mode==='eco'?'selected':''}>Eco-tilstand</option>
-                  <option value="away" ${t.arm_mode==='away'?'selected':''}>Væk-tilstand</option>
-                </select>
-              </div>
-              <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Når frakoblet</label>
-                <select data-climate-id="${t.id}" data-field="disarm_mode" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                  <option value="heat" ${t.disarm_mode==='heat'?'selected':''}>Varme</option>
-                  <option value="cool" ${t.disarm_mode==='cool'?'selected':''}>Køl</option>
-                  <option value="auto" ${t.disarm_mode==='auto'?'selected':''}>Auto</option>
-                  <option value="restore" ${t.disarm_mode==='restore'?'selected':''}>Gendan forrige</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Eco Temp (</label>
-                <input type="number" min="10" max="30" step="0.5" data-climate-id="${t.id}" data-field="eco_temp" value="${t.eco_temp}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
-              </div>
-              <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Comfort Temp (</label>
-                <input type="number" min="10" max="30" step="0.5" data-climate-id="${t.id}" data-field="comfort_temp" value="${t.comfort_temp}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
-              </div>
-            </div>
-          </div>`).join('')}
-        </div>
-
-          <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
-            <button class="btn-dialog save" data-action="save-climate-config">Gem konfiguration</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  // === Siren Config Dialog ===
-  async _openSirenConfig() {
-    await this._loadEntitiesByDomain('siren');
-    await this._loadEntitiesByDomain('switch');
-    await this._loadEntitiesByDomain('input_boolean');
-    
-    const currentConfig = this._data.modules.siren || {};
-    this._tempConfig = {
-      sirens: currentConfig.sirens || []
-    };
-    
-    if (this._tempConfig.sirens.length === 0) {
-      this._tempConfig.sirens.push({
-        id: Date.now(),
-        entity_id: '',
-        pattern: 'continuous',
-        duration: 300,
-        volume: 80
-      });
-    } else {
-      this._tempConfig.sirens = this._tempConfig.sirens.map((s, idx) => ({
-        ...s,
-        id: s.id || Date.now() + idx
-      }));
-    }
-    
-    this._showDialog = 'siren';
-    this._render();
-  }
-
-  _addSirenRow() {
-    this._tempConfig.sirens.push({
-      id: Date.now(),
-      entity_id: '',
-      pattern: 'continuous',
-      duration: 300,
-      volume: 80
-    });
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _removeSirenRow(id) {
-    this._tempConfig.sirens = this._tempConfig.sirens.filter(s => s.id !== id);
-    this._rebuildDialog();  // new/removed rows need fresh listeners (F-8)
-  }
-
-  _updateSirenField(id, field, value) {
-    const siren = this._tempConfig.sirens.find(s => s.id === id);
-    if (siren) {
-      if (field === 'duration' || field === 'volume') {
-        siren[field] = parseInt(value) || 0;
-      } else {
-        siren[field] = value;
-      }
-    }
-  }
-
-  async _saveSirenConfig() {
-    return this._withSaving('_sirenSaving', () => this._doSaveSirenConfig());
-  }
-
-  async _doSaveSirenConfig() {
-    const invalid = this._tempConfig.sirens.filter(s => !s.entity_id);
-    if (invalid.length > 0) {
-      this._toast('Vælg en sirene-entitet for alle sirener før du gemmer.', 'warning'); return;
-      return;
-    }
-    
-    const config = {
-      enabled: true,
-      sirens: this._tempConfig.sirens.map(s => ({
-        entity_id: s.entity_id,
-        pattern: s.pattern,
-        duration: s.duration,
-        volume: s.volume
-      }))
-    };
-    
-    const result = await this._callWS('save_module', {
-      module_id: 'siren',
-      config: config
-    });
-    
-    if (result && result.success !== false) {
-      this._showDialog = null;
-      this._tempConfig = null;
-      await this._loadData();
-      this._toast('Sirenekonfiguration gemt! Aktiv med det samme.', 'success');
-    } else {
-      this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error');
-    }
-  }
-
-  _renderSirenDialog() {
-    const sirens = this._tempConfig?.sirens || [];
-    const availableSirens = this._availableEntities.siren || [];
-    
-    return `
-      <div class="config-dialog-overlay">
-        <div class="config-dialog">
-          <div class="dialog-header">
-            
-            <div class="dialog-title">Konfiguration af sirenemodul</div>
-            <button class="dialog-close" data-action="close-dialog">${icon("close")}</button>
-          </div>
-          
-          <button class="add-item-btn" data-action="add-siren">
-            ${icon("plus")} Add Siren
-          </button>
-          
-          <div class="item-list">
-            ${sirens.length === 0 ? 
-              '<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">Ingen sirener konfigureret.</div>' :
-              sirens.map((s, idx) => this._renderSirenRow(s, idx)).join('')
-            }
-          </div>
-          
-          <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
-            <button class="sm-btn ghost-outlined" data-action="quick-test-siren"
-                    ${this._sirenTestRunning ? 'disabled' : ''}
-                    style="font-size:12px;padding:6px 12px;display:flex;align-items:center;gap:5px">
-              ${icon("siren")} ${this._sirenTestRunning ? 'Tester...' : 'Test lyd'}
-            </button>
-            <button class="btn-dialog save" data-action="save-siren-config">Gem konfiguration</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   _renderSirenRow(siren, idx) {
     const availableSirens       = this._availableEntities.siren         || [];
     const availableSwitches     = this._availableEntities.switch        || [];
@@ -4527,7 +4189,7 @@ class SecureMePanelCore extends HTMLElement {
 
         <div class="form-group">
           <label class="form-label">Sirene-entitet</label>
-          <input type="text" class="entity-search" placeholder="Search siren, switch or input_boolean..." data-search-target="siren-select-${siren.id}">
+          <input type="text" class="entity-search" placeholder="Søg efter sirene, switch eller input_boolean..." data-search-target="siren-select-${siren.id}">
           <select class="form-select" id="siren-select-${siren.id}" data-siren-id="${siren.id}" data-field="entity_id">
             <option value="">-- Vælg entitet --</option>
             ${domainGroups.map(group => group.entities.length === 0 ? '' : `
@@ -4574,6 +4236,60 @@ class SecureMePanelCore extends HTMLElement {
     `;
   }
 
+  _renderLockRow(lock, idx) {
+    const domainLocks = this._availableEntities.lock || [];
+    const allEntities = this._allEntities || [];
+    const search = (this._lockSearch || "").toLowerCase();
+    const filtered = search.length > 1
+      ? allEntities.filter(e => e.name.toLowerCase().includes(search) || e.entity_id.toLowerCase().includes(search)).slice(0, 20)
+      : domainLocks;
+    return `
+          <div style="background:rgba(255,255,255,0.05);border:1px solid var(--sm-border,#333);border-radius:10px;padding:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <span style="font-weight:600;font-size:14px;color:var(--sm-text,#fff);">Lock ${idx + 1}</span>
+              <button data-action="remove-lock" data-lock-id="${lock.id}" style="background:rgba(255,69,58,0.15);border:1px solid #ff453a;color:#ff453a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;">Fjern</button>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:6px;">Entitet</label>
+              ${lock.entity_id ? `<div style="padding:8px 12px;background:rgba(52,199,89,0.1);border:1px solid rgba(52,199,89,0.3);border-radius:6px;font-size:13px;color:#34c759;margin-bottom:6px;"> ${lock.entity_id}</div>` : ''}
+              <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+                <input type="text" placeholder="Søg efter entiteter (skriv 2+ tegn)..." 
+                  data-lock-search="${lock.id}"
+                  style="flex:1;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;" 
+                  value="${search}">
+              </div>
+              <select data-lock-id="${lock.id}" data-field="entity_id" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
+                <option value="">-- Vælg entitet --</option>
+                ${filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === lock.entity_id ? 'selected' : ''}>${e.name} (${e.entity_id})</option>`).join('')}
+                ${!filtered.find(e => e.entity_id === lock.entity_id) && lock.entity_id ? `<option value="${lock.entity_id}" selected>${lock.entity_id}</option>` : ''}
+              </select>
+            </div>
+
+            <div style="margin-bottom:12px;">
+              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:8px;">Adfærd</label>
+              <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;">
+                <input type="checkbox" data-lock-id="${lock.id}" data-field="lock_on_arm" ${lock.lock_on_arm ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
+                <span style="font-size:13px;color:var(--sm-text,#fff);">Lås når alarmen tilkobles</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" data-lock-id="${lock.id}" data-field="unlock_on_disarm" ${lock.unlock_on_disarm ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
+                <span style="font-size:13px;color:var(--sm-text,#fff);">Lås op når alarmen frakobles</span>
+              </label>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Antal forsøg</label>
+                <input type="number" min="0" max="10" data-lock-id="${lock.id}" data-field="retry_attempts" value="${lock.retry_attempts}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
+              </div>
+              <div>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Gentagelsesforsinkelse (sek.)</label>
+                <input type="number" min="0" max="60" data-lock-id="${lock.id}" data-field="retry_delay" value="${lock.retry_delay}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
+              </div>
+            </div>
+          </div>`;
+  }
 
 
   // === Lights Config Dialog ===
@@ -4622,7 +4338,7 @@ class SecureMePanelCore extends HTMLElement {
   _renderLightPicker(pickerId, available, accentColor) {
     // Inline multi-select picker: search box + scrollable checkbox list
     const rows = available.slice(0, 80).map(e =>
-      `<label data-lp-row style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;cursor:pointer;font-size:12px;color:var(--sm-text);" onmouseover="this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.background='transparent'">
+      `<label data-lp-row style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;cursor:pointer;font-size:12px;color:var(--sm-text);">
         <input type="checkbox" data-lp-cb data-entity="${e.entity_id}" style="width:14px;height:14px;cursor:pointer;accent-color:${accentColor};">
         <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${e.name}</span>
         <span style="font-size:10px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace;flex-shrink:0">${e.entity_id.split('.')[1]}</span>
@@ -4783,6 +4499,10 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveNotificationDialog() {
+    return this._withSaving("_notifSaving", () => this._doSaveNotificationDialog());
+  }
+
+  async _doSaveNotificationDialog() {
     if (!this._tempConfig.name) { this._toast('Indtast et notifikationsnavn.', 'warning'); return; }
     if (!this._tempConfig.channels?.length) { this._toast('Vælg mindst én kanal.', 'warning'); return; }
 
@@ -5099,6 +4819,10 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   async _saveTTSConfig() {
+    return this._withSaving("_ttsSaving", () => this._doSaveTTSConfig());
+  }
+
+  async _doSaveTTSConfig() {
     const config = {
       enabled: true,
       entities: this._tempConfig.entities,
@@ -5317,6 +5041,7 @@ class SecureMePanelCore extends HTMLElement {
   }
 
   _attachDialogListeners() {
+    this.shadowRoot?.querySelector('#sched-mode')?.addEventListener('change', (e) => this._onSchedModeChange(e.target.value));
     // Called ONCE per dialog build — never from _attachTabListeners.
     // Prevents listener accumulation on dialog elements.
     const dlg = this.shadowRoot.getElementById('shell-dialog-mount');
@@ -5329,126 +5054,8 @@ class SecureMePanelCore extends HTMLElement {
     on("[data-action='cancel-dialog'], [data-action='close-dialog'], [data-action='close-sched-dialog']",
       "click", () => this._cancelDialog());
 
-    // Camera, lock, climate and siren dialogs (F-8: bound here, not in _attachTabListeners)
-    // Add camera button
-    root.querySelectorAll("[data-action='add-camera']").forEach(btn => {
-      btn.addEventListener("click", () => this._addCameraRow());
-    });
-    
-    // Remove camera buttons
-    root.querySelectorAll("[data-action='remove-camera']").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const cameraId = parseInt(btn.dataset.cameraId);
-        this._removeCameraRow(cameraId);
-      });
-    });
-    
-    // Save camera config
-    root.querySelectorAll("[data-action='save-camera-config']").forEach(btn => {
-      btn.addEventListener("click", () => this._saveCameraConfig());
-    });
-    
-    // Camera field selects (entity_id, poe_port)
-    root.querySelectorAll(".form-select[data-camera-id]").forEach(select => {
-      select.addEventListener("change", () => {
-        const cameraId = parseInt(select.dataset.cameraId);
-        const field = select.dataset.field;
-        this._updateCameraField(cameraId, field, select.value);
-      });
-    });
-    
-    // Radio options for recording mode
-    root.querySelectorAll(".radio-option[data-camera-id]").forEach(option => {
-      option.addEventListener("click", () => {
-        const cameraId = parseInt(option.dataset.cameraId);
-        const field = option.dataset.field;
-        const value = option.dataset.value;
-        this._updateCameraField(cameraId, field, value);
-        // Update selected state
-        const groupName = `mode-${cameraId}`;
-        root.querySelectorAll(`.radio-option[data-camera-id="${cameraId}"]`).forEach(opt => {
-          opt.classList.remove('selected');
-        });
-        option.classList.add('selected');
-        // Update radio input
-        const radio = option.querySelector('input[type="radio"]');
-        if (radio) radio.checked = true;
-      });
-    });
-    
-    // Entity search functionality
-    root.querySelectorAll(".entity-search[data-search-target]").forEach(input => {
-      input.addEventListener("keyup", () => {
-        const targetId = input.dataset.searchTarget;
-        const select = root.querySelector(`#${targetId}`);
-        if (!select) return;
-        
-        const filter = input.value.toLowerCase();
-        const options = select.querySelectorAll('option');
-        
-        options.forEach(option => {
-          if (option.value === '') {
-            option.style.display = '';
-            return;
-          }
-          const text = option.textContent.toLowerCase();
-          option.style.display = text.includes(filter) ? '' : 'none';
-        });
-      });
-    });
-
-    
-    // === Lock Module Handlers ===
-    root.querySelectorAll("[data-action='add-lock']").forEach(b => b.addEventListener("click", () => this._addLockRow()));
-    root.querySelectorAll("[data-action='save-lock-config']").forEach(b => b.addEventListener("click", () => this._saveLockConfig()));
-    root.querySelectorAll("[data-action='remove-lock']").forEach(b => b.addEventListener("click", () => this._removeLockRow(parseInt(b.dataset.lockId))));
-
-    // Lock entity select
-    root.querySelectorAll("select[data-lock-id][data-field='entity_id']").forEach(sel => {
-      sel.addEventListener("change", () => this._updateLockField(parseInt(sel.dataset.lockId), 'entity_id', sel.value));
-    });
-    // Lock number inputs
-    root.querySelectorAll("input[type='number'][data-lock-id]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateLockField(parseInt(inp.dataset.lockId), inp.dataset.field, inp.value));
-    });
-    // Lock checkboxes
-    root.querySelectorAll("input[type='checkbox'][data-lock-id]").forEach(cb => {
-      cb.addEventListener("change", () => this._updateLockField(parseInt(cb.dataset.lockId), cb.dataset.field, cb.checked));
-    });
-    // Lock search: filter select options live (v1.5.4: shared helper)
-    this._wireEntitySearchFilter(root, {
-      searchAttr: "data-lock-search", searchProp: "lockSearch",
-      idAttr: "data-lock-id", domain: "lock",
-    });
-
-    // === Climate Module Handlers ===
-    root.querySelectorAll("[data-action='add-climate']").forEach(b => b.addEventListener("click", () => this._addClimateRow()));
-    root.querySelectorAll("[data-action='save-climate-config']").forEach(b => b.addEventListener("click", () => this._saveClimateConfig()));
-    root.querySelectorAll("[data-action='remove-climate']").forEach(b => b.addEventListener("click", () => this._removeClimateRow(parseInt(b.dataset.climateId))));
-
-    // Climate selects (entity + mode dropdowns)
-    root.querySelectorAll("select[data-climate-id]").forEach(sel => {
-      sel.addEventListener("change", () => this._updateClimateField(parseInt(sel.dataset.climateId), sel.dataset.field, sel.value));
-    });
-    // Climate number inputs
-    root.querySelectorAll("input[type='number'][data-climate-id]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateClimateField(parseInt(inp.dataset.climateId), inp.dataset.field, inp.value));
-    });
-    // Climate search: filter select options live (v1.5.4: shared helper)
-    this._wireEntitySearchFilter(root, {
-      searchAttr: "data-climate-search", searchProp: "climateSearch",
-      idAttr: "data-climate-id", domain: "climate",
-    });
-
-    // === Siren Module Handlers ===
-    root.querySelectorAll("[data-action='add-siren']").forEach(b => b.addEventListener("click", () => this._addSirenRow()));
-    root.querySelectorAll("[data-action='save-siren-config']").forEach(b => b.addEventListener("click", () => this._saveSirenConfig()));
-    root.querySelectorAll("[data-action='quick-test-siren']").forEach(b => b.addEventListener("click", () => this._quickTestSiren()));
-    root.querySelectorAll("[data-action='remove-siren']").forEach(b => b.addEventListener("click", () => this._removeSirenRow(parseInt(b.dataset.sirenId))));
-    root.querySelectorAll("select[data-siren-id], input[data-siren-id]").forEach(inp => {
-      inp.addEventListener("change", () => this._updateSirenField(parseInt(inp.dataset.sirenId), inp.dataset.field, inp.value));
-    });
-
+    // Camera, lock and siren dialogs (F-8, F-38: one generic wiring)
+    this._wireModuleListDialog(dlg);
 
     // Lights dialog (F-8: bound here, not in _attachTabListeners)
     on("[data-action='save-lights-config']", "click", () => this._saveLightsConfig());
@@ -5607,7 +5214,7 @@ class SecureMePanelCore extends HTMLElement {
 
   // v1.5.4: Shared live-filter wiring for a domain-entity <select> next to a
   // search <input>. Previously duplicated near-identically between Lock and
-  // Climate module row editors (~15 lines each, drifted apart only in their
+  // Lock and siren module row editors (~15 lines each, drifted apart only in their
   // dataset attribute names and domain key) -- extracted here so a future fix
   // to the filter behaviour only needs to happen once.
   //
@@ -5653,57 +5260,16 @@ class SecureMePanelCore extends HTMLElement {
         if (!mod.enabled) return;
         // Call the proper init function for each module
         const openers = {
-          camera:  () => this._openCameraConfig(),
-          lock:    () => this._openLockConfig(),
+          camera:  () => this._openModuleListConfig("camera"),
+          lock:    () => this._openModuleListConfig("lock"),
           lights:  () => this._openLightsConfig(),
-          climate: () => this._openClimateConfig(),
-          siren:   () => this._openSirenConfig(),
+          siren:   () => this._openModuleListConfig("siren"),
           tts:     () => this._openTTSConfig(),
         };
         if (openers[moduleKey]) openers[moduleKey]();
       });
     });
     
-    // Module config save
-    this.shadowRoot.querySelectorAll("[data-save-module-config]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const moduleKey = btn.dataset.saveModuleConfig;
-        const textarea = this.shadowRoot.getElementById(`module-config-${moduleKey}`);
-        
-        try {
-          const config = JSON.parse(textarea.value);
-          const result = await this._callWS("save_module", {
-            module_id: moduleKey,
-            config: config
-          });
-          
-          if (result && result.success !== false) {
-            this._toast(`${MODULE_DEFS[moduleKey].name} konfiguration gemt! Aktiv med det samme.`, 'success');
-            this._expandedModule = null;
-    this._showDialog = null;  // 'camera', 'lock', etc.
-    this._tempConfig = null;  // Temporary config during editing
-    this._availableEntities = {};  // Cache of entities by domain
-            await this._loadData();
-          } else {
-            this._toast(`Kunne ikke gemme: ${result?.error || "Ukendt fejl"}`, 'error');
-          }
-        } catch (err) {
-          this._toast(`JSON-fejl: ${err.message} - Tjek syntaks i tekstfeltet.`, 'error');
-        }
-      });
-    });
-    
-    // Module cancel
-    this.shadowRoot.querySelectorAll("[data-cancel-module]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        this._expandedModule = null;
-    this._showDialog = null;  // 'camera', 'lock', etc.
-    this._tempConfig = null;  // Temporary config during editing
-    this._availableEntities = {};  // Cache of entities by domain
-        this._render();
-      });
-    });
-
     const root = this.shadowRoot;
 
     // Sensor checkboxes
@@ -6124,30 +5690,14 @@ class SecureMePanelCore extends HTMLElement {
       }
     }
 
-    // Placeholder actions for other buttons
-    root.querySelectorAll("[data-action='add-notification'], [data-action='add-automation']").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const action = btn.dataset.action;
-        switch(action) {
-          case "add-notification":
-            this._openNotificationDialog();
-            break;
-          case "add-automation":
-            this._toast("Tilføj automatisering - kommer snart.", "info");
-            break;
-        }
-      });
+    root.querySelectorAll("[data-action='add-notification']").forEach(btn => {
+      btn.addEventListener("click", () => this._openNotificationDialog());
     });
-    // Open camera config dialog
-    const cameraConfigButtons = root.querySelectorAll("[data-action='open-camera-config']");
-    cameraConfigButtons.forEach(btn => {
-      btn.addEventListener("click", () => this._openCameraConfig());
-    });
-    
-    
-    root.querySelectorAll("[data-action='open-lock-config']").forEach(b => b.addEventListener("click", () => this._openLockConfig()));
-    root.querySelectorAll("[data-action='open-climate-config']").forEach(b => b.addEventListener("click", () => this._openClimateConfig()));
-    root.querySelectorAll("[data-action='open-siren-config']").forEach(b => b.addEventListener("click", () => this._openSirenConfig()));
+    // Open buttons for the list dialogs (camera, lock, siren)
+    for (const [key, spec] of Object.entries(MODULE_LIST_SPECS)) {
+      root.querySelectorAll(`[data-action='${spec.openAction}']`).forEach((b) =>
+        b.addEventListener("click", () => this._openModuleListConfig(key)));
+    }
 
     // === Lights Module Handlers ===
     root.querySelectorAll("[data-action='open-lights-config']").forEach(b => b.addEventListener("click", () => this._openLightsConfig()));

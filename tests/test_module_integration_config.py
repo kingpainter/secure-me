@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant
 from custom_components.secure_me.modules.camera import CameraModule
 from custom_components.secure_me.modules.lock import LockModule
 from custom_components.secure_me.modules.lights import LightsModule
-from custom_components.secure_me.modules.climate import ClimateModule
 from custom_components.secure_me.modules.siren import SirenModule
 from custom_components.secure_me.modules.tts import TTSModule
 
@@ -61,13 +60,6 @@ class TestModuleConfigurationDefaults:
         assert module.lights == []
 
     @pytest.mark.asyncio
-    async def test_climate_module_defaults(self, mock_hass):
-        """Climate module applies defaults."""
-        config = {}
-        module = ClimateModule(mock_hass, config)
-        assert module.enabled is True
-        assert module.climates == []
-
     @pytest.mark.asyncio
     async def test_siren_module_defaults(self, mock_hass):
         """Siren module applies defaults."""

@@ -115,8 +115,15 @@ disarm:
 
 trigger:
   name: Trigger Alarm
-  description: Manually trigger the alarm.
+  description: Manually trigger the alarm. Requires a valid alarm code.
   fields:
+    code:
+      name: Code
+      description: Alarm code for validation.
+      required: true
+      example: "1234"
+      selector:
+        text:
     source:
       name: Source
       description: What triggered the alarm (for logging).

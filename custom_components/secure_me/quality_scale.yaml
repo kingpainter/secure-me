@@ -22,8 +22,8 @@ requirements:
 
 # Silver requirements — IN PROGRESS ✅
   service_validation:
-    status: done
-    description: All service handlers validate inputs via vol.Schema
+    status: in_progress
+    description: Input is validated via vol.Schema; arm checks the code, but trigger has no code check (B-3) and force-arm bypasses checks (B-2)
   diagnostic_entities:
     status: done
     description: Battery sensors and diagnostic data tagged with EntityCategory.DIAGNOSTIC

@@ -55,7 +55,7 @@ ATTR_SKIP_DELAY = "skip_delay"
 ATTR_SOURCE = "source"
 ATTR_MODULE_ID = "module_id"
 
-_MODULE_IDS = ("camera", "lock", "lights", "climate", "siren", "tts")
+_MODULE_IDS = ("camera", "lock", "lights", "siren", "tts")
 
 
 async def _caller_is_admin(hass: HomeAssistant, call: ServiceCall) -> bool:
@@ -86,6 +86,7 @@ _DISARM_SCHEMA = vol.Schema(
 
 _TRIGGER_SCHEMA = vol.Schema(
     {
+        vol.Required(ATTR_CODE): cv.string,
         vol.Optional(ATTR_SOURCE, default="manual"): cv.string,
     }
 )
@@ -194,6 +195,10 @@ def async_register_services(hass: HomeAssistant) -> None:
         coordinator = _get_coordinator(hass)
         if not coordinator:
             _LOGGER.error("secure_me.trigger: coordinator not ready")
+            return
+        # B-3 (beslutning): a manual trigger needs a valid alarm code.
+        if not await coordinator.validate_code(call.data.get(ATTR_CODE)):
+            _LOGGER.warning("secure_me.trigger refused: invalid or missing code")
             return
         await coordinator.async_trigger(source=call.data.get(ATTR_SOURCE, "manual"))
 

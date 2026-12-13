@@ -98,7 +98,7 @@ class TestStoreDefaults:
         mock_hass = MagicMock()
         store = SecureMeStore(mock_hass)
         defaults = store._default_data()
-        expected = {"camera", "lock", "lights", "climate", "siren", "tts"}
+        expected = {"camera", "lock", "lights", "siren", "tts"}
         assert set(defaults["modules"].keys()) == expected
 
 

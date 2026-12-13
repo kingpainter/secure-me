@@ -32,7 +32,7 @@ class SirenModule(AlarmModule):
                   entity_id: siren.*, switch.*, or input_boolean.* entity
                   pattern:   continuous / intermittent / rapid
                   duration:  seconds (default 300)
-                  volume:    0-100 (default 80, ignored for switch/input_boolean)
+                  volume:    0-100 (default 100, ignored for switch/input_boolean)
             - gateway_mac: Xiaomi Gateway MAC address (legacy)
             - gateway_light: Gateway light entity ID (legacy)
             - flash_duration: Seconds to flash light (default: 300)
@@ -63,7 +63,9 @@ class SirenModule(AlarmModule):
         """Return HA domain of an entity_id."""
         return entity_id.split(".")[0] if "." in entity_id else ""
 
-    async def _turn_on_entity(self, entity_id: str, volume: int = 80) -> bool:
+    async def _turn_on_entity(
+        self, entity_id: str, volume: int = DEFAULT_VOLUME
+    ) -> bool:
         """Turn on a siren, switch, or input_boolean entity.
 
         Returns True only if a supported domain action was actually attempted.
@@ -196,7 +198,7 @@ class SirenModule(AlarmModule):
             entity_id = entry.get("entity_id", "")
             if not entity_id:
                 continue
-            volume = int(entry.get("volume", 80))
+            volume = int(entry.get("volume", DEFAULT_VOLUME))
             duration = int(entry.get("duration", 300))
             await self._turn_on_entity(entity_id, volume)
             task = asyncio.create_task(self._auto_off_after(entity_id, duration))
@@ -357,8 +359,9 @@ class SirenModule(AlarmModule):
         if not self.gateway_light:
             return
         try:
-            end_time = asyncio.get_event_loop().time() + self.flash_duration
-            while asyncio.get_event_loop().time() < end_time:
+            loop = asyncio.get_running_loop()
+            end_time = loop.time() + self.flash_duration
+            while loop.time() < end_time:
                 for color in ([255, 0, 0], [0, 0, 255]):
                     await self.async_call_service(
                         "light",

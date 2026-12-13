@@ -278,7 +278,7 @@ class TestTriggerService:
         async_register_services(hass)
 
         await hass.services.async_call(
-            DOMAIN, "trigger", {"source": "test_harness"}, blocking=True
+            DOMAIN, "trigger", {"code": "1234", "source": "test_harness"}, blocking=True
         )
 
         assert coordinator.calls == [("trigger", "test_harness")]
@@ -289,7 +289,9 @@ class TestTriggerService:
         _wire(hass, coordinator=coordinator)
         async_register_services(hass)
 
-        await hass.services.async_call(DOMAIN, "trigger", {}, blocking=True)
+        await hass.services.async_call(
+            DOMAIN, "trigger", {"code": "1234"}, blocking=True
+        )
 
         assert coordinator.calls == [("trigger", "manual")]
 

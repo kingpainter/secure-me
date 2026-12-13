@@ -17,7 +17,6 @@ from homeassistant.core import HomeAssistant
 from custom_components.secure_me.modules.camera import CameraModule
 from custom_components.secure_me.modules.lock import LockModule
 from custom_components.secure_me.modules.lights import LightsModule
-from custom_components.secure_me.modules.climate import ClimateModule
 from custom_components.secure_me.modules.siren import SirenModule
 from custom_components.secure_me.modules.tts import TTSModule
 
@@ -86,28 +85,6 @@ class TestModuleStateTracking:
         assert kwargs["target"] == {"entity_id": "light.living_room"}
 
     @pytest.mark.asyncio
-    async def test_climate_arm_changes_temperature(self, mock_hass):
-        """Climate module changes temperature when armed."""
-        config = {
-            "climates": ["climate.thermostat"],
-            "away_temperature": 16,
-        }
-        module = ClimateModule(mock_hass, config)
-        mock_hass.services.async_call.return_value = None
-        mock_hass.states.get = MagicMock(
-            return_value=SimpleNamespace(
-                state="heat", attributes={"preset_modes": []}
-            )
-        )
-
-        result = await module.async_arm("away")
-
-        assert result is True
-        args, kwargs = mock_hass.services.async_call.call_args
-        assert args[:2] == ("climate", "set_temperature")
-        assert kwargs["service_data"] == {"temperature": 16}
-        assert kwargs["target"] == {"entity_id": "climate.thermostat"}
-
     @pytest.mark.asyncio
     async def test_siren_trigger_changes_state(self, mock_hass):
         """Siren module activates when triggered."""
@@ -155,12 +132,3 @@ class TestModulePropertyUpdates:
         config = {"flash_duration": 128}
         module = LightsModule(mock_hass, config)
         assert module.flash_duration == 128
-
-    @pytest.mark.asyncio
-    async def test_climate_temperature_property(self, mock_hass):
-        """Climate module exposes temperature settings."""
-        config = {
-            "away_temperature": 14,
-        }
-        module = ClimateModule(mock_hass, config)
-        assert module.away_temperature == 14

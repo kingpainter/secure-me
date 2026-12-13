@@ -124,7 +124,6 @@ class TestGetModuleEntityIds:
         module.cameras = []
         module.locks = []
         module.lights = []
-        module.climates = []
         module.media_players = []
         module.recording_entities = []
         module.poe_switches = []
@@ -166,11 +165,6 @@ class TestNormalizeModuleConfig:
         config = {"locks": [{"entity_id": "lock.front"}, "lock.back"]}
         result = normalize_module_config("lock", config)
         assert result["locks"] == ["lock.front", "lock.back"]
-
-    def test_climate_extracts_from_thermostats_key(self):
-        config = {"thermostats": [{"entity_id": "climate.living_room"}]}
-        result = normalize_module_config("climate", config)
-        assert result["climates"] == ["climate.living_room"]
 
     def test_lights_prefers_entities_key_over_lights_key(self):
         config = {"entities": ["light.hall"], "lights": ["light.old_stale"]}
@@ -234,7 +228,7 @@ def dispatcher(hass):
 class TestModuleDispatcherInit:
     def test_all_six_modules_initialized(self, dispatcher):
         assert set(dispatcher.modules.keys()) == {
-            "camera", "lock", "lights", "climate", "siren", "tts",
+            "camera", "lock", "lights", "siren", "tts",
         }
 
     def test_modules_enabled_by_default(self, dispatcher):
@@ -422,10 +416,10 @@ class TestModuleDispatcherHealth:
         assert health["lock"]["status"] == "degraded"
 
     def test_get_enabled_module_count(self, dispatcher):
-        assert dispatcher.get_enabled_module_count() == 6
+        assert dispatcher.get_enabled_module_count() == 5
         dispatcher.modules["camera"].disable()
         dispatcher.modules["tts"].disable()
-        assert dispatcher.get_enabled_module_count() == 4
+        assert dispatcher.get_enabled_module_count() == 3
 
 
 # ---------------------------------------------------------------------------

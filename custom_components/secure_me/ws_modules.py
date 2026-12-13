@@ -496,7 +496,6 @@ _TEST_ALLOWED_SERVICES: dict[str, frozenset[str] | None] = {
     "siren": frozenset({"turn_on", "turn_off"}),
     "camera": frozenset({"turn_on", "turn_off"}),
     "input_boolean": frozenset({"turn_on", "turn_off"}),
-    "climate": frozenset({"set_temperature", "set_hvac_mode", "set_preset_mode"}),
     "tts": frozenset({"cloud_say", "speak"}),
     "notify": None,
 }
@@ -1495,7 +1494,7 @@ async def ws_save_home_alone_cameras(
 
 
 # B-34: the module ids the panel can save (matches services.py's list).
-_SAVEABLE_MODULE_IDS = ("camera", "lock", "lights", "climate", "siren", "tts")
+_SAVEABLE_MODULE_IDS = ("camera", "lock", "lights", "siren", "tts")
 
 
 def _validate_module_save(module_id: Any, config: Any) -> str | None:

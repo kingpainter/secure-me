@@ -265,6 +265,16 @@ class AlarmModule(ABC):
             }
             _LOGGER.debug("Backed up state for %s", entity_id)
 
+    def backup_state_once(self, entity_id: str) -> None:
+        """Backup state only if no backup exists yet.
+
+        Arm can run more than once before disarm. A second call must keep the
+        state from the first one, not capture the state the first arm changed.
+        """
+        if entity_id in self._state_backup:
+            return
+        self.backup_state(entity_id)
+
     def get_backup_state(self, entity_id: str) -> dict[str, Any] | None:
         """Get backed up state for an entity."""
         return self._state_backup.get(entity_id)

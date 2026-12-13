@@ -7,6 +7,7 @@ are added again on every render.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 _PANEL = (
@@ -25,9 +26,6 @@ _DIALOG_ONLY_ACTIONS = [
     "add-lock",
     "remove-lock",
     "save-lock-config",
-    "add-climate",
-    "remove-climate",
-    "save-climate-config",
     "add-siren",
     "remove-siren",
     "save-siren-config",
@@ -52,18 +50,139 @@ def test_dialog_only_actions_are_not_bound_in_tab_listeners() -> None:
         assert f"'{action}'" not in body, action
 
 
+# Actions of the three list dialogs (camera, lock, siren). They live in the
+# MODULE_LIST_SPECS table and are bound by _wireModuleListDialog, which
+# _attachDialogListeners calls once per dialog build (F-38).
+_LIST_MODULE_OPEN_ACTIONS = [
+    "open-camera-config",
+    "open-lock-config",
+    "open-siren-config",
+]
+_LIST_MODULE_DIALOG_ACTIONS = [
+    "add-camera",
+    "remove-camera",
+    "save-camera-config",
+    "add-lock",
+    "remove-lock",
+    "save-lock-config",
+    "add-siren",
+    "remove-siren",
+    "save-siren-config",
+    "quick-test-siren",
+]
+_OTHER_DIALOG_ACTIONS = [
+    a for a in _DIALOG_ONLY_ACTIONS if a not in _LIST_MODULE_DIALOG_ACTIONS
+]
+
+
+def _const_block(source: str, name: str) -> str:
+    """Return a top-level const's text, from its declaration to the closing '};'."""
+    start = source.index(f"const {name} = {{")
+    end = source.index("\n};\n", start)
+    return source[start:end]
+
+
 def test_dialog_only_actions_are_bound_in_dialog_listeners() -> None:
-    body = _method_body(_PANEL.read_text(encoding="utf-8"), "_attachDialogListeners")
-    for action in _DIALOG_ONLY_ACTIONS:
+    source = _PANEL.read_text(encoding="utf-8")
+    body = _method_body(source, "_attachDialogListeners")
+    for action in _OTHER_DIALOG_ACTIONS:
         assert f"'{action}'" in body, action
+    # The list-module actions are bound by the generic wiring, which must be called
+    # from the dialog listeners.
+    assert "this._wireModuleListDialog(" in body
+    start = source.index("  _wireModuleListDialog(root) {")
+    wiring = source[start : source.index("\n  }\n", start)]
+    for field in ("addAction", "removeAction", "saveAction"):
+        assert f"spec.{field}" in wiring, field
+    specs = _const_block(source, "MODULE_LIST_SPECS")
+    for action in _LIST_MODULE_DIALOG_ACTIONS:
+        assert f'"{action}"' in specs, action
 
 
 def test_fan_level_open_buttons_stay_in_tab_listeners() -> None:
-    body = _method_body(_PANEL.read_text(encoding="utf-8"), "_attachTabListeners")
-    for action in (
-        "open-camera-config",
-        "open-lock-config",
-        "open-climate-config",
-        "open-siren-config",
-    ):
-        assert f"'{action}'" in body, action
+    source = _PANEL.read_text(encoding="utf-8")
+    body = _method_body(source, "_attachTabListeners")
+    assert "spec.openAction" in body
+    specs = _const_block(source, "MODULE_LIST_SPECS")
+    for action in _LIST_MODULE_OPEN_ACTIONS:
+        assert f'"{action}"' in specs, action
+
+
+# F-1: every dialog save goes through the one _withSaving helper, so a double
+# click cannot send the same save twice.
+_DIALOG_SAVE_METHODS = [
+    "_saveZone",
+    "_saveUser",
+    "_saveSchedTest",
+    "_saveNotificationDialog",
+    "_saveTTSConfig",
+    "_saveLightsConfig",
+    "_saveModuleList",
+]
+
+
+def _async_method_body(source: str, name: str) -> str:
+    """Return a method's text, for both plain and async methods with any parameters."""
+    match = re.search(rf"\n  (?:async )?{name}\([^)]*\) \{{\n", source)
+    assert match, name
+    end = source.index("\n  }\n", match.start())
+    return source[match.start() : end]
+
+
+def test_dialog_saves_use_with_saving() -> None:
+    source = _PANEL.read_text(encoding="utf-8")
+    for name in _DIALOG_SAVE_METHODS:
+        assert "_withSaving(" in _async_method_body(source, name), name
+
+
+def test_schedule_save_has_no_manual_double_submit_guard() -> None:
+    source = _PANEL.read_text(encoding="utf-8")
+    assert "if (this._schedSaving) return;" not in source
+
+
+# F-30, F-32: roadmap content and placeholder buttons are not in the production panel.
+_ROADMAP_MARKERS = [
+    '"future"',
+    "_renderFuture",
+    "Kommer snart",
+    "Gennemse",
+    "add-automation",
+    "Blueprints",
+]
+
+
+def test_no_roadmap_content_in_production_panel() -> None:
+    source = _PANEL.read_text(encoding="utf-8")
+    for marker in _ROADMAP_MARKERS:
+        assert marker not in source, marker
+
+
+# F-17: English labels and placeholders in the Danish UI.
+_PANEL_ENGLISH_UI = ['placeholder="Search', 'addLabel: "Add ', "Allow Open:"]
+
+
+def test_no_english_ui_text_in_production_panel() -> None:
+    source = _PANEL.read_text(encoding="utf-8")
+    for marker in _PANEL_ENGLISH_UI:
+        assert marker not in source, marker
+
+
+# B-42 / F-17: visible floorplan text is spelled with æ, ø and å.
+_FLOORPLAN = _PANEL.with_name("secure-me-panel-floorplan.js")
+_FLOORPLAN_ASCII_WORDS = [
+    "Traek",
+    "Tilfoej",
+    "tilgaengelige",
+    "aendre",
+    "aabning",
+    "indlaedt",
+    "Genindlaes",
+    "Klik paa",
+    "markeringen paa",
+]
+
+
+def test_floorplan_visible_text_uses_danish_letters() -> None:
+    source = _FLOORPLAN.read_text(encoding="utf-8")
+    for word in _FLOORPLAN_ASCII_WORDS:
+        assert word not in source, word

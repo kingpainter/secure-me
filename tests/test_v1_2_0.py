@@ -716,7 +716,7 @@ class TestDefaultDataV2:
         store = SecureMeStore(mock_hass)
         defaults = store._default_data()
         assert set(defaults["modules"].keys()) == {
-            "camera", "lock", "lights", "climate", "siren", "tts"
+            "camera", "lock", "lights", "siren", "tts"
         }
 
     def test_speaker_profiles_empty_by_default(self):

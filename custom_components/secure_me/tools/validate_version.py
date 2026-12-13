@@ -48,77 +48,80 @@ def fix_file(path: Path, version: str, replacements: list[tuple]) -> bool:
 
 
 # === File definitions ===
-FILES = [
-    {
-        "path": ROOT / "manifest.json",
-        "check": [(r'"version":\s*"([\d.]+)"', "manifest version")],
-        "fix": [(r'"version":\s*"[\d.]+"', '"version": "VERSION"')],
-    },
-    {
-        "path": ROOT / "const.py",
-        "check": [
-            (r'^# VERSION = "([\d.]+)"', "version comment"),
-            (r'^VERSION = "([\d.]+)"', "VERSION constant"),
-        ],
-        "fix": [
-            (r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"'),
-            (r'^VERSION = "[\d.]+"', 'VERSION = "VERSION"'),
-        ],
-    },
-    {
-        "path": ROOT / "panel.py",
-        "check": [
-            (r'^# VERSION = "([\d.]+)"', "version comment"),
-            (r'^VERSION = "([\d.]+)"', "VERSION constant"),
-        ],
-        "fix": [
-            (r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"'),
-            (r'^VERSION = "[\d.]+"', 'VERSION = "VERSION"'),
-        ],
-    },
-    {
-        "path": ROOT / "frontend" / "secure-me-panel.js",
-        "check": [
-            (r'const VERSION = "([\d.]+)"', "JS VERSION constant"),
-        ],
-        "fix": [
-            (r'const VERSION = "[\d.]+"', 'const VERSION = "VERSION"'),
-        ],
-    },
-    {
-        "path": ROOT / "frontend" / "secure-me-alarm-card.js",
-        "check": [
-            (r'^// VERSION = "([\d.]+)"', "alarm-card version comment"),
-        ],
-        "fix": [
-            (r'^// VERSION = "[\d.]+"', '// VERSION = "VERSION"'),
-        ],
-    },
-    {
-        "path": ROOT / "services.yaml",
-        "check": [
-            (r'^# VERSION = "([\d.]+)"', "services.yaml version comment"),
-        ],
-        "fix": [
-            (r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"'),
-        ],
-    },
-]
-
-# All .py files in secure_me/ and secure_me/modules/ get version comment check
-PY_COMMENT_FILES = [
-    f
-    for f in list(ROOT.glob("*.py")) + list((ROOT / "modules").glob("*.py"))
-    if f.name not in ("const.py", "panel.py", "validate_version.py")
-]
-for py_file in PY_COMMENT_FILES:
-    FILES.append(
+def build_file_list() -> list[dict]:
+    """Return the files to check. Built per call, not at import (B-43)."""
+    files: list[dict] = [
         {
-            "path": py_file,
-            "check": [(r'^# VERSION = "([\d.]+)"', "version comment")],
-            "fix": [(r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"')],
-        }
-    )
+            "path": ROOT / "manifest.json",
+            "check": [(r'"version":\s*"([\d.]+)"', "manifest version")],
+            "fix": [(r'"version":\s*"[\d.]+"', '"version": "VERSION"')],
+        },
+        {
+            "path": ROOT / "const.py",
+            "check": [
+                (r'^# VERSION = "([\d.]+)"', "version comment"),
+                (r'^VERSION = "([\d.]+)"', "VERSION constant"),
+            ],
+            "fix": [
+                (r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"'),
+                (r'^VERSION = "[\d.]+"', 'VERSION = "VERSION"'),
+            ],
+        },
+        {
+            "path": ROOT / "panel.py",
+            "check": [
+                (r'^# VERSION = "([\d.]+)"', "version comment"),
+                (r'^VERSION = "([\d.]+)"', "VERSION constant"),
+            ],
+            "fix": [
+                (r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"'),
+                (r'^VERSION = "[\d.]+"', 'VERSION = "VERSION"'),
+            ],
+        },
+        {
+            "path": ROOT / "frontend" / "secure-me-panel.js",
+            "check": [
+                (r'const VERSION = "([\d.]+)"', "JS VERSION constant"),
+            ],
+            "fix": [
+                (r'const VERSION = "[\d.]+"', 'const VERSION = "VERSION"'),
+            ],
+        },
+        {
+            "path": ROOT / "frontend" / "secure-me-alarm-card.js",
+            "check": [
+                (r'^// VERSION = "([\d.]+)"', "alarm-card version comment"),
+            ],
+            "fix": [
+                (r'^// VERSION = "[\d.]+"', '// VERSION = "VERSION"'),
+            ],
+        },
+        {
+            "path": ROOT / "services.yaml",
+            "check": [
+                (r'^# VERSION = "([\d.]+)"', "services.yaml version comment"),
+            ],
+            "fix": [
+                (r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"'),
+            ],
+        },
+    ]
+
+    # All .py files in secure_me/ and secure_me/modules/ get version comment check
+    PY_COMMENT_FILES = [
+        f
+        for f in list(ROOT.glob("*.py")) + list((ROOT / "modules").glob("*.py"))
+        if f.name not in ("const.py", "panel.py", "validate_version.py")
+    ]
+    for py_file in PY_COMMENT_FILES:
+        files.append(
+            {
+                "path": py_file,
+                "check": [(r'^# VERSION = "([\d.]+)"', "version comment")],
+                "fix": [(r'^# VERSION = "[\d.]+"', '# VERSION = "VERSION"')],
+            }
+        )
+    return files
 
 
 def main():
@@ -139,7 +142,7 @@ def main():
 
     all_errors = []
 
-    for file_def in FILES:
+    for file_def in build_file_list():
         path = file_def["path"]
 
         if fix_mode:

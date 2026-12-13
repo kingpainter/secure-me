@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant
 from custom_components.secure_me.modules.camera import CameraModule
 from custom_components.secure_me.modules.lock import LockModule
 from custom_components.secure_me.modules.lights import LightsModule
-from custom_components.secure_me.modules.climate import ClimateModule
 from custom_components.secure_me.modules.siren import SirenModule
 from custom_components.secure_me.modules.tts import TTSModule
 
@@ -67,18 +66,6 @@ class TestModuleServiceCalls:
             "light", "turn_on",
             service_data={"brightness": 200},
             target={"entity_id": "light.living_room"}
-        )
-        assert result is True
-
-    @pytest.mark.asyncio
-    async def test_climate_calls_climate_service(self, mock_hass):
-        """Climate module calls climate.set_temperature service."""
-        config = {"climate_entities": ["climate.thermostat"]}
-        module = ClimateModule(mock_hass, config)
-        result = await module.async_call_service(
-            "climate", "set_temperature",
-            service_data={"temperature": 16},
-            target={"entity_id": "climate.thermostat"}
         )
         assert result is True
 

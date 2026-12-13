@@ -155,7 +155,6 @@ ZONE_TYPE_INSTANT = "instant"
 MODULE_CAMERA = "camera"
 MODULE_LOCK = "lock"
 MODULE_LIGHTS = "lights"
-MODULE_CLIMATE = "climate"
 MODULE_SIREN = "siren"
 MODULE_TTS = "tts"
 

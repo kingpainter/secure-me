@@ -49,9 +49,6 @@
       "lights_module": {
         "name": "Lys Modul"
       },
-      "climate_module": {
-        "name": "Klima Modul"
-      },
       "siren_module": {
         "name": "Sirene Modul"
       },

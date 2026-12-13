@@ -46,9 +46,13 @@ class LightsModule(AlarmModule):
         if not self.enabled:
             return False
 
+        if self._flash_task:
+            self._flash_task.cancel()
+            self._flash_task = None
+
         all_lights = self.lights + self.steady_lights
         for light in all_lights:
-            self.backup_state(light)
+            self.backup_state_once(light)
 
         if self.turn_off_on_arm:
             if all_lights:
@@ -241,8 +245,9 @@ class LightsModule(AlarmModule):
     async def _emergency_flash(self) -> None:
         """Flash lights red/blue for emergency (loops until cancelled)."""
         try:
-            end_time = asyncio.get_event_loop().time() + self.flash_duration
-            while asyncio.get_event_loop().time() < end_time:
+            loop = asyncio.get_running_loop()
+            end_time = loop.time() + self.flash_duration
+            while loop.time() < end_time:
                 for color, label in (([255, 0, 0], "red"), ([0, 0, 255], "blue")):
                     await self.async_call_service(
                         "light",

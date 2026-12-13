@@ -105,7 +105,6 @@ async def test_load_hashes_plaintext_code_and_saves() -> None:
         ("lock", "unlock"),
         ("light", "turn_on"),
         ("camera", "turn_off"),
-        ("climate", "set_temperature"),
         ("tts", "cloud_say"),
         ("notify", "mobile_app_phone"),
     ],

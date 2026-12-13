@@ -19,7 +19,6 @@ from .const import (
     DOMAIN,
     EVENT_PRESENCE_CHANGED,
     MODULE_CAMERA,
-    MODULE_CLIMATE,
     MODULE_LIGHTS,
     MODULE_LOCK,
     MODULE_SIREN,
@@ -51,11 +50,6 @@ MODULE_INFO = {
         "name": "Lights Module",
         "icon_ok": "mdi:lightbulb",
         "icon_problem": "mdi:lightbulb-alert",
-    },
-    MODULE_CLIMATE: {
-        "name": "Climate Module",
-        "icon_ok": "mdi:thermostat",
-        "icon_problem": "mdi:thermostat-alert",
     },
     MODULE_SIREN: {
         "name": "Siren Module",

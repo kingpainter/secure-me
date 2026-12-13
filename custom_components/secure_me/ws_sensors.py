@@ -399,6 +399,13 @@ async def ws_save_user(
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
+    if _code_too_short(msg["config"].get("code")):
+        connection.send_error(
+            msg["id"],
+            "code_too_short",
+            "Alarm kode skal være mindst 4 tegn",
+        )
+        return
     error = _validate_user(msg["config"])
     if error:
         connection.send_error(msg["id"], "invalid_config", error)
@@ -840,6 +847,21 @@ def _validate_zone(config: dict[str, Any]) -> str | None:
     if not isinstance(modes, list) or any(m not in ARM_MODES_VALID for m in modes):
         return "arm_modes must be a list of valid modes"
     return None
+
+
+MIN_CODE_LENGTH = 4
+_MASKED_CODE = "********"
+
+
+def _code_too_short(code: Any) -> bool:
+    """True when a new plaintext code is given and it is shorter than 4 (B-42).
+
+    An empty code means "no change", and the masked placeholder is the stored
+    hash echoed back by the panel, so neither counts as a new short code.
+    """
+    if not isinstance(code, str) or not code or code == _MASKED_CODE:
+        return False
+    return len(code) < MIN_CODE_LENGTH
 
 
 def _validate_user(config: dict[str, Any]) -> str | None:

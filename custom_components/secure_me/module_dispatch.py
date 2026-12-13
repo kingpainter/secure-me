@@ -27,7 +27,6 @@ from homeassistant.core import HomeAssistant
 from .const import EVENT_MODULE_ERROR
 from .modules import (
     CameraModule,
-    ClimateModule,
     LightsModule,
     LockModule,
     SirenModule,
@@ -40,7 +39,6 @@ _MODULE_CLASSES: dict[str, Any] = {
     "camera": CameraModule,
     "lock": LockModule,
     "lights": LightsModule,
-    "climate": ClimateModule,
     "siren": SirenModule,
     "tts": TTSModule,
 }
@@ -67,7 +65,6 @@ def get_module_entity_ids(module: Any) -> list[str]:
         "recording_entities",
         "locks",
         "lights",
-        "climates",
         "media_players",
     ):
         val = getattr(module, attr, None)
@@ -95,7 +92,6 @@ def get_module_entity_ids(module: Any) -> list[str]:
             "entities",
             "cameras",
             "locks",
-            "climates",
             "lights",
             "media_players",
             "poe_switches",
@@ -135,8 +131,6 @@ def normalize_module_config(module_id: str, config: dict[str, Any]) -> dict[str,
             normalized["poe_switches"] = poe
     elif module_id == "lock":
         normalized["locks"] = extract_ids(config.get("locks", []))
-    elif module_id == "climate":
-        normalized["climates"] = extract_ids(config.get("thermostats", []))
     elif module_id == "lights":
         # Frontend saves as 'entities' (flat strings); module class expects 'lights'
         raw = config.get("entities") or config.get("lights", [])

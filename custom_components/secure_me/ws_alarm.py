@@ -549,6 +549,10 @@ async def ws_save_auto_actions(
     if not store:
         connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
+    error = _validate_auto_actions(msg["config"])
+    if error:
+        connection.send_error(msg["id"], "invalid_config", error)
+        return
     await store.async_save_auto_actions(msg["config"])
     connection.send_result(msg["id"], {"success": True})
 
@@ -605,6 +609,29 @@ async def ws_save_fake_presence_v2(
     connection.send_result(
         msg["id"], {"success": True, "config": store.get_fake_presence_v2()}
     )
+
+
+def _is_plain_json(value: Any) -> bool:
+    """True for values that store and JSON serialize without surprises."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return True
+    if isinstance(value, list):
+        return all(_is_plain_json(v) for v in value)
+    if isinstance(value, dict):
+        return all(isinstance(k, str) and _is_plain_json(v) for k, v in value.items())
+    return False
+
+
+def _validate_auto_actions(config: Any) -> str | None:
+    """Return an error for an Auto Actions config that cannot be stored safely (B-34)."""
+    if not isinstance(config, dict):
+        return "auto_actions must be an object"
+    for key, value in config.items():
+        if not isinstance(key, str):
+            return "auto_actions keys must be text"
+        if not _is_plain_json(value):
+            return f"auto_actions value for {key} must be plain JSON data"
+    return None
 
 
 def _validate_profiles(profiles: Any) -> str | None:

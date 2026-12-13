@@ -49,9 +49,6 @@
       "lights_module": {
         "name": "Lights Module"
       },
-      "climate_module": {
-        "name": "Climate Module"
-      },
       "siren_module": {
         "name": "Siren Module"
       },
