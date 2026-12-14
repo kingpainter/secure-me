@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 
 from . import admin_alerts
@@ -49,6 +50,30 @@ _HOME_ALONE_MOTION_LIKE_CLASSES = frozenset(
 # Door/window/opening device_classes that should dispatch a notification
 # (instead of triggering the alarm) in home_alone mode.
 _HOME_ALONE_DOOR_LIKE_CLASSES = frozenset({"door", "window", "opening", "garage_door"})
+
+# Arm-time rules for an unavailable/unknown sensor (admin is always told):
+# - door/window-like: blocks arming, as an open door does.
+# - motion-like: never blocks, and while armed it does not count as open.
+# - anything else: arming goes on; while armed it counts as open (B-20).
+_DEAD_SENSOR_BLOCKS_ARM_CLASSES = _HOME_ALONE_DOOR_LIKE_CLASSES
+_DEAD_MOTION_IGNORED_CLASSES = _HOME_ALONE_MOTION_LIKE_CLASSES
+
+
+def _sensor_device_class(hass: HomeAssistant, entity_id: str) -> str:
+    """Return the sensor's device_class (lowercase), or "" when unknown.
+
+    A sensor that is unavailable may have lost its attributes, so the entity
+    registry's original device class is used as the fallback.
+    """
+    state = hass.states.get(entity_id)
+    device_class = state.attributes.get("device_class") if state else None
+    if not device_class:
+        try:
+            entry = er.async_get(hass).async_get(entity_id)
+        except Exception:  # registry not loaded (bare test hass)
+            entry = None
+        device_class = entry.original_device_class if entry else None
+    return str(device_class or "").lower()
 
 
 class Zone:
@@ -484,7 +509,12 @@ class ZoneManager:
                 if not state:
                     continue
                 if state.state in ("unavailable", "unknown"):
-                    continue  # treated as closed in arm path
+                    if (
+                        _sensor_device_class(self.hass, sensor_id)
+                        in _DEAD_SENSOR_BLOCKS_ARM_CLASSES
+                    ):
+                        blocking.append(sensor_id)
+                    continue  # other dead sensors do not block arming
                 if state.state in _OPEN_STATES:
                     blocking.append(sensor_id)
 
@@ -615,6 +645,26 @@ class ZoneManager:
         # reach this branch; async_sensor_state_changed still swallows a flap
         # that returns to the same state, but the alarm can fire first.
         if state.state in ("unavailable", "unknown"):
+            if (
+                _sensor_device_class(self.hass, entity_id)
+                in _DEAD_MOTION_IGNORED_CLASSES
+            ):
+                _LOGGER.error(
+                    "Motion sensor %s is %s while monitoring -- not counted as open",
+                    entity_id,
+                    state.state,
+                )
+                admin_alerts.alert_soon(
+                    self.hass,
+                    level="error",
+                    key=f"sensor:{entity_id}",
+                    title="Secure Me - Sensor Unavailable",
+                    message=(
+                        f"Motion sensor '{entity_id}' in zone '{zone.zone_id}' is "
+                        f"'{state.state}'. It does not trigger the alarm. Check the device."
+                    ),
+                )
+                return False, None
             _LOGGER.error(
                 "Sensor %s is %s while monitoring active -- treating as open (alarm)",
                 entity_id,
@@ -981,8 +1031,41 @@ class ZoneManager:
                     )
                     continue
                 if state.state in ("unavailable", "unknown"):
-                    _LOGGER.debug(
-                        "Sensor %s is %s — skipping in open check", sensor, state.state
+                    device_class = _sensor_device_class(self.hass, sensor)
+                    if device_class in _DEAD_SENSOR_BLOCKS_ARM_CLASSES:
+                        _LOGGER.error(
+                            "Sensor %s is %s at arm time -- arming blocked",
+                            sensor,
+                            state.state,
+                        )
+                        admin_alerts.alert_soon(
+                            self.hass,
+                            level="error",
+                            key=f"sensor:{sensor}",
+                            title="Secure Me - Sensor Unavailable",
+                            message=(
+                                f"Sensor '{sensor}' in zone '{zone.zone_id}' is "
+                                f"'{state.state}', so the alarm was not armed. "
+                                f"Check the device."
+                            ),
+                        )
+                        zone.update_sensor_state(sensor, True)
+                        continue
+                    _LOGGER.error(
+                        "Sensor %s is %s at arm time -- arming anyway",
+                        sensor,
+                        state.state,
+                    )
+                    admin_alerts.alert_soon(
+                        self.hass,
+                        level="error",
+                        key=f"sensor:{sensor}",
+                        title="Secure Me - Sensor Unavailable",
+                        message=(
+                            f"Sensor '{sensor}' in zone '{zone.zone_id}' is "
+                            f"'{state.state}' at arm time. The alarm is armed "
+                            f"anyway. Check the device."
+                        ),
                     )
                     continue
                 if state.state in _OPEN_STATES:

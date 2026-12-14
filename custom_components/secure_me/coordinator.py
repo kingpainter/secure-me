@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
+from . import admin_alerts
 from .auto_actions import AutoActionsManager
 from .code_attempts import CodeAttemptLimiter
 from .const import (
@@ -71,6 +72,43 @@ from .state_machine import AlarmStateMachine
 from .zones import ZoneManager
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def _refuse_arm_for_dead_locks(coordinator: Any, command: str) -> bool:
+    """Refuse arming when a lock that the lock module would engage is dead.
+
+    A lock that is unavailable or missing cannot be locked, so the alarm is
+    not armed and the admin gets a critical push. Home Alone never uses the
+    lock module, so it is not checked there.
+    """
+    lock_module = coordinator.module_dispatcher.modules.get("lock")
+    if lock_module is None or not lock_module.enabled or not lock_module.lock_on_arm:
+        return False
+    dead: list[str] = []
+    for lock in lock_module.locks:
+        state = coordinator.hass.states.get(lock)
+        if state is None or state.state in ("unavailable", "unknown"):
+            dead.append(lock)
+    if not dead:
+        return False
+    _LOGGER.error("Cannot arm — lock(s) unavailable: %s", dead)
+    for lock in dead:
+        await admin_alerts.async_alert(
+            coordinator.hass,
+            level="error",
+            key=f"lock:{lock}",
+            title=f"Secure Me - Lock Unavailable: {lock}",
+            message=(
+                f"Lock '{lock}' is unavailable, so the alarm was not armed. "
+                f"Check the lock."
+            ),
+            critical=True,
+        )
+    coordinator.hass.bus.async_fire(
+        EVENT_ALARM_ARM_FAILED,
+        {"command": command, "open_sensors": [], "unavailable_locks": dead},
+    )
+    return True
 
 
 class SecureMeCoordinator(DataUpdateCoordinator):
@@ -903,6 +941,9 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="away"
         )
 
+        if await _refuse_arm_for_dead_locks(self, "arm_away"):
+            return False
+
         if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="away"
         ):
@@ -952,6 +993,9 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="home"
         )
 
+        if await _refuse_arm_for_dead_locks(self, "arm_home"):
+            return False
+
         if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="home"
         ):
@@ -997,6 +1041,9 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             all_sensors, arm_mode="night"
         )
 
+        if await _refuse_arm_for_dead_locks(self, "arm_night"):
+            return False
+
         if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="night"
         ):
@@ -1041,6 +1088,9 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         bypassed = self.zone_manager.get_auto_bypass_sensors(
             all_sensors, arm_mode="vacation"
         )
+
+        if await _refuse_arm_for_dead_locks(self, "arm_vacation"):
+            return False
 
         if self.zone_manager.check_for_open_sensors(
             bypass_list=bypassed, arm_mode="vacation"

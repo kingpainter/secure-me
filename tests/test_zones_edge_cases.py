@@ -3,7 +3,7 @@
 Covers v0.5.0 + v0.6.0 changes:
 - Sensor deleted from HA (new_state=None) -> treated as closed, user notified
 - Sensor unavailable/unknown while armed -> treated as closed
-- check_for_open_sensors() skips unavailable/missing sensors
+- check_for_open_sensors() does not block arming on unavailable/missing sensors, and alerts the admin for unavailable ones
 - Sensor opens during exit delay -> trigger ignored (arming state guard)
 - Debounce: rapid sensor flapping within 500ms fires callback only once
 - Debounce is per-entity: a second sensor in the same zone must still fire
@@ -185,6 +185,23 @@ class TestCheckOpenSensors:
         zm = make_manager_with_zone(hass, sensors=["binary_sensor.door"])
 
         assert zm.check_for_open_sensors() is False
+
+    @pytest.mark.asyncio
+    async def test_unavailable_at_arm_time_alerts_admin_but_does_not_block(self, hass):
+        """An unavailable sensor at arm time is logged and pushed, and arming goes on."""
+        hass.states.async_set("binary_sensor.door", "unavailable")
+        await hass.async_block_till_done()
+        zm = make_manager_with_zone(hass, sensors=["binary_sensor.door"])
+
+        with patch("custom_components.secure_me.admin_alerts.alert_soon") as alert:
+            assert zm.check_for_open_sensors() is False
+
+        alert.assert_called_once()
+        kwargs = alert.call_args.kwargs
+        assert kwargs["level"] == "error"
+        assert kwargs["key"] == "sensor:binary_sensor.door"
+        assert kwargs["title"] == "Secure Me - Sensor Unavailable"
+        assert "arm time" in kwargs["message"]
 
     @pytest.mark.asyncio
     async def test_unknown_sensor_skipped(self, hass):

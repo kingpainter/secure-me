@@ -1,5 +1,25 @@
 # Secure Me - Changelog
 
+## [3.1.0] - 2026-12-14
+
+### Upgrade notes
+- Admin alerts: errors and warnings are pushed to admins' phones, at most 2 pushes per day in total. A repeat of the same problem within 15 minutes is not pushed. Lock failures are not limited by the daily cap.
+- A door or window sensor that is `unavailable` or `unknown` while the alarm monitors it counts as open, so the alarm can trigger. The admin is notified. Short Zigbee or WiFi drops are included.
+- A motion sensor that is `unavailable` or `unknown` while the alarm monitors it does not trigger the alarm. The admin is notified.
+
+### Fixed
+- A lock skipped on arming because its door is open is a failure, not a success. The admin is alerted.
+- Arming is refused if a door or window sensor is `unavailable` or `unknown`, as it is for an open door. The admin is notified.
+- Arming is refused if a lock is `unavailable` or `unknown` or missing. Home Alone does not use locks, so it is not checked. The admin is notified with a critical push.
+- A motion sensor that is `unavailable` or `unknown` at arm time does not block arming. The admin is notified.
+- Type annotations in `admin_alerts.py` pass `mypy --strict`.
+
+### Changed
+- One shared admin alert system (`admin_alerts.py`). Lock failures on arming and disarming are pushed to admins. A "locked again" or "unlocked again" push is sent when the problem clears. Module retry failures and their recovery use the same system.
+
+### Tests
+- 905 tests pass. Ruff format, ruff check and `mypy --strict` are clean for `custom_components/secure_me/`.
+
 ## [3.0.0] - 2026-12-14
 
 ### Upgrade notes
@@ -7,19 +27,15 @@
 - The `force` option is no longer accepted.
 - Home Alone (Alene) no longer uses the lights, lock or siren modules. Cameras stay active and motion is shown on the floorplan only.
 - Smoke always sounds the siren, in every mode and when the alarm is disarmed.
-- A sensor that becomes `unavailable` or `unknown` while the alarm monitors it now counts as open, so the alarm can trigger. The admin is notified. Short Zigbee or WiFi drops are included.
-- Admin alerts: errors and warnings are pushed to admins' phones, at most 2 pushes per day in total. A repeat of the same problem within 15 minutes is not pushed. Lock failures are not limited by the daily cap.
 
 ### Fixed
 - Vacation and Home Alone arming now runs the module arm sequence, not only the state change.
-- A lock skipped on arming because its door is open is a failure, not a success. The admin is alerted.
 - Presence entities resubscribe when the set of tracked users changes.
 - Names are HTML-escaped in the panel.
 - Auto-action configuration is validated before it is saved.
 
 ### Changed
 - Minimum code length is 4 characters.
-- One shared admin alert system (`admin_alerts.py`). Lock failures on arming and disarming are pushed to admins. A "locked again" or "unlocked again" push is sent when the problem clears. Module retry failures and their recovery use the same system.
 - Default siren volume is 100.
 - Panel no longer loads Google Fonts and no longer uses inline event handlers.
 - `iot_class` is calculated.
