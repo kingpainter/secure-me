@@ -274,6 +274,43 @@ class TestLockModuleFunctional:
         mock_hass.services.async_call.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_arm_returns_false_when_door_open(self, mock_hass):
+        """B-19: a lock skipped on arming because its door is open is a failure,
+        not a silent success, and the user gets a persistent notification."""
+        mock_hass.set_state("lock.front", "locked")
+        mock_hass.set_state("binary_sensor.door", "on")
+        self._wire_service_calls(mock_hass)
+        mod = self._make_lock_module(
+            mock_hass,
+            locks=["lock.front"],
+            door_sensors={"lock.front": "binary_sensor.door"},
+        )
+        with patch("homeassistant.components.persistent_notification.async_create") as mock_create:
+            result = await mod.async_arm("away")
+        assert result is False
+        mock_create.assert_called_once()
+        assert "Lock Not Locked" in mock_create.call_args.kwargs["title"]
+        # No lock service was called, but the admin was pushed (notify.notify fallback).
+        lock_calls = [c for c in mock_hass.services.async_call.call_args_list if c.args[0] == "lock"]
+        assert lock_calls == []
+        push_calls = [c for c in mock_hass.services.async_call.call_args_list if c.args[0] == "notify"]
+        assert len(push_calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_arm_failure_alerts_admin(self, mock_hass):
+        """B-19 follow-up: a lock service that fails on arming is never silent --
+        the admin gets a push."""
+        mock_hass.set_state("lock.front", "locked")
+        mock_hass.services.async_call = AsyncMock(side_effect=ValueError("boom"))
+        mod = self._make_lock_module(mock_hass, locks=["lock.front"])
+        with patch("homeassistant.components.persistent_notification.async_create"):
+            result = await mod.async_arm("away")
+        assert result is False
+        push_calls = [c for c in mock_hass.services.async_call.call_args_list if c.args[0] == "notify"]
+        assert len(push_calls) == 1
+        assert "Lock Failed" in push_calls[0].args[2]["title"]
+
+    @pytest.mark.asyncio
     async def test_lock_unavailable_fails(self, mock_hass):
         mock_hass.set_state("lock.front", "unavailable")
         self._wire_service_calls(mock_hass)
@@ -422,9 +459,9 @@ class TestSirenModuleDomainHandling:
         """
         hass = self._make_hass()
         mod = self._make_siren(hass)
-        with patch("homeassistant.components.persistent_notification.async_create") as mock_create:
+        with patch("custom_components.secure_me.admin_alerts.alert_soon") as alert:
             await mod._turn_on_entity("media_player.kitchen", 50)
-            mock_create.assert_called_once()
+            alert.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_turn_off_unsupported_domain_returns_false(self):

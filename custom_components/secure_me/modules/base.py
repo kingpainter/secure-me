@@ -11,14 +11,13 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceNotFound, ServiceValidationError
 
+from .. import admin_alerts
 from ..const import (
     DEFAULT_RETRY_BACKOFF,
     DEFAULT_RETRY_DELAY,
     DEFAULT_RETRY_MAX,
     ERROR_RECOVERY_OK_EN,
     ERROR_RETRY_EXHAUSTED_EN,
-    NOTIFY_ID_MODULE_ERROR,
-    NOTIFY_ID_RECOVERY,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -210,20 +209,12 @@ class AlarmModule(ABC):
             _LOGGER.info(
                 "%s: recovered from degraded state after '%s'", self.module_name, action
             )
-            msg = ERROR_RECOVERY_OK_EN.format(module=self.module_name)
-            try:
-                from homeassistant.components.persistent_notification import (
-                    async_create,
-                )
-
-                async_create(
-                    self.hass,
-                    message=msg,
-                    title="Secure Me - Recovery",
-                    notification_id=f"{NOTIFY_ID_RECOVERY}_{self.module_name.lower()}",
-                )
-            except Exception as notify_err:
-                _LOGGER.debug("Could not create recovery notification: %s", notify_err)
+            admin_alerts.resolve_soon(
+                self.hass,
+                key=f"module:{self.module_name.lower()}",
+                title="Secure Me - Recovery",
+                message=ERROR_RECOVERY_OK_EN.format(module=self.module_name),
+            )
 
     def _on_failure(self, action: str) -> None:
         """Handle exhausted retries — set degraded state and notify user."""
@@ -241,17 +232,13 @@ class AlarmModule(ABC):
             self._retry_max,
             action,
         )
-        try:
-            from homeassistant.components.persistent_notification import async_create
-
-            async_create(
-                self.hass,
-                message=msg,
-                title="Secure Me - Module Error",
-                notification_id=f"{NOTIFY_ID_MODULE_ERROR}_{self.module_name.lower()}",
-            )
-        except Exception as notify_err:
-            _LOGGER.debug("Could not create module error notification: %s", notify_err)
+        admin_alerts.alert_soon(
+            self.hass,
+            level="error",
+            key=f"module:{self.module_name.lower()}",
+            title="Secure Me - Module Error",
+            message=msg,
+        )
 
     # ── State backup / restore ───────────────────────────────────────────────
 

@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from .. import admin_alerts
 from .base import AlarmModule
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,10 +50,25 @@ class LockModule(AlarmModule):
 
         success = True
         for lock in self.locks:
-            # Skip if door is open
+            # Skip if door is open. The lock is NOT locked, so this is a
+            # failure and the arm result must say so (B-19).
             door_sensor = self.door_sensors.get(lock)
             if door_sensor and self.get_entity_state(door_sensor) == "on":
-                _LOGGER.warning("Lock module: Cannot lock %s - door is open", lock)
+                _LOGGER.error(
+                    "Lock module: cannot lock %s - door %s is open", lock, door_sensor
+                )
+                await admin_alerts.async_alert(
+                    self.hass,
+                    level="error",
+                    key=f"lock:{lock}",
+                    title=f"Secure Me - Lock Not Locked: {lock}",
+                    message=(
+                        f"Lock '{lock}' was NOT locked on arming because door "
+                        f"'{door_sensor}' is open. Close the door and lock it manually."
+                    ),
+                    critical=True,
+                )
+                success = False
                 continue
 
             if not await self.async_call_service_with_retry(
@@ -61,7 +77,23 @@ class LockModule(AlarmModule):
                 target={"entity_id": lock},
                 action=f"lock:{lock}",
             ):
+                await admin_alerts.async_alert(
+                    self.hass,
+                    level="error",
+                    key=f"lock:{lock}",
+                    title=f"Secure Me - Lock Failed: {lock}",
+                    message=f"Lock '{lock}' could not be locked on arming. Check the lock.",
+                    critical=True,
+                )
                 success = False
+            else:
+                admin_alerts.resolve_soon(
+                    self.hass,
+                    key=f"lock:{lock}",
+                    title=f"Lock {lock}",
+                    message=f"Lock '{lock}' is locked again.",
+                    critical=True,
+                )
 
         return success
 
@@ -80,7 +112,23 @@ class LockModule(AlarmModule):
                 target={"entity_id": lock},
                 action=f"unlock:{lock}",
             ):
+                await admin_alerts.async_alert(
+                    self.hass,
+                    level="error",
+                    key=f"lock:{lock}:unlock",
+                    title=f"Secure Me - Unlock Failed: {lock}",
+                    message=f"Lock '{lock}' could not be unlocked on disarming. Check the lock.",
+                    critical=True,
+                )
                 success = False
+            else:
+                admin_alerts.resolve_soon(
+                    self.hass,
+                    key=f"lock:{lock}:unlock",
+                    title=f"Unlock {lock}",
+                    message=f"Lock '{lock}' unlocked again.",
+                    critical=True,
+                )
 
         return success
 

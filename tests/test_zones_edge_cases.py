@@ -103,34 +103,37 @@ class TestSensorDeleted:
 # ---------------------------------------------------------------------------
 
 class TestSensorUnavailable:
-    """Unavailable/unknown sensor -> treated as closed."""
+    """Unavailable/unknown sensor while monitoring -> treated as open (3.10, B-20).
+
+    The alarm must still trigger when a sensor dies, and the user is told
+    about it with a persistent notification.
+    """
 
     @pytest.mark.asyncio
-    async def test_unavailable_treated_as_closed(self, hass):
+    async def test_unavailable_treated_as_open(self, hass):
         zm = make_manager_with_zone(hass)
 
         zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "on"))
         zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "unavailable"))
-        assert "binary_sensor.door" not in zm.get_all_open_sensors()
+        assert "binary_sensor.door" in zm.get_all_open_sensors()
 
     @pytest.mark.asyncio
-    async def test_unknown_treated_as_closed(self, hass):
+    async def test_unknown_treated_as_open(self, hass):
         zm = make_manager_with_zone(hass)
 
         zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "on"))
         zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "unknown"))
-        assert "binary_sensor.door" not in zm.get_all_open_sensors()
+        assert "binary_sensor.door" in zm.get_all_open_sensors()
 
     @pytest.mark.asyncio
-    async def test_unavailable_does_not_fire_notification(self, hass):
-        """v1.4.2: unavailable/unknown is logged at DEBUG, not alerted on --
-        Zigbee/WiFi sensors routinely flap offline for a few seconds and a
-        notification on every occurrence would drown out real issues."""
+    async def test_unavailable_fires_persistent_notification(self, hass):
+        """3.10 (B-20): an unavailable sensor is reported to the user."""
         zm = make_manager_with_zone(hass)
 
         with patch("homeassistant.components.persistent_notification.async_create") as mock_create:
             zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "unavailable"))
-            mock_create.assert_not_called()
+            mock_create.assert_called_once()
+            assert mock_create.call_args.kwargs["title"] == "Secure Me - Sensor Unavailable"
 
     @pytest.mark.asyncio
     async def test_sensor_recovery_from_unavailable(self, hass):
@@ -138,17 +141,18 @@ class TestSensorUnavailable:
         zm = make_manager_with_zone(hass)
 
         zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "unavailable"))
-        assert "binary_sensor.door" not in zm.get_all_open_sensors()
-
-        zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "on"))
         assert "binary_sensor.door" in zm.get_all_open_sensors()
 
+        zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "off"))
+        assert "binary_sensor.door" not in zm.get_all_open_sensors()
+
     @pytest.mark.asyncio
-    async def test_unavailable_no_change_if_already_closed(self, hass):
+    async def test_unavailable_changes_zone_even_if_last_known_closed(self, hass):
+        """3.10 (B-20): going unavailable while closed still counts as a change."""
         zm = make_manager_with_zone(hass)
 
         changed, _ = zm.update_sensor_state("binary_sensor.door", MockState("binary_sensor.door", "unavailable"))
-        assert changed is False  # was already closed
+        assert changed is True
 
 
 # ---------------------------------------------------------------------------

@@ -11,10 +11,10 @@ from typing import Any
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from . import admin_alerts
 from .const import (
     DOMAIN,
     EVENT_READY_TO_ARM_MODES_CHANGED,
-    NOTIFY_ID_MODULE_ERROR,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -176,7 +176,7 @@ class ZoneManager:
     - Per-sensor entry_delay override: passed back to caller via trigger callback
 
     v0.5.0 edge case fixes (retained):
-    - Sensor unavailable while armed: logged + notified, treated as closed
+    - Sensor unavailable while armed: logged + notified, treated as open (3.10, B-20)
     - Sensor deleted while armed: gracefully ignored, warning logged
     - Sensor removed from HA while armed: mapping cleaned up, user notified
     """
@@ -595,48 +595,52 @@ class ZoneManager:
                 "Sensor %s has no state (removed from HA?) — treating as closed",
                 entity_id,
             )
-            try:
-                from homeassistant.components.persistent_notification import (
-                    async_create as pn_create,
-                )
-
-                pn_create(
-                    self.hass,
-                    message=(
-                        f"Sensor '{entity_id}' in zone '{zone.zone_id}' has disappeared "
-                        f"from Home Assistant. Check if the device is still connected."
-                    ),
-                    title="Secure Me - Sensor Missing",
-                    notification_id=(
-                        f"{NOTIFY_ID_MODULE_ERROR}_sensor_{entity_id.replace('.', '_')}"
-                    ),
-                )
-            except Exception:
-                pass
-            changed = zone.update_sensor_state(entity_id, False)
-            return changed, zone if changed else None
-
-        # EDGE CASE: unavailable/unknown
-        # v1.4.2: Zigbee/WiFi sensors routinely flap to 'unavailable' for a few
-        # seconds (battery radio, mesh restarts, router reboots). Logging these
-        # as WARNING + firing a persistent notification every time drowns real
-        # issues in noise. Degrade to DEBUG and drop the notification. Sensors
-        # that are permanently dead will show up as 'unavailable' in the HA UI
-        # and via the diagnostics sensor -- no need for per-event alerts here.
-        #
-        # v1.4.3: Remember the prior state so we can detect "flap to
-        # unavailable and back to the same state" as a no-op rather than as a
-        # state change. The actual flap-detection happens in
-        # async_sensor_state_changed where we have access to old_state.
-        if state.state in ("unavailable", "unknown"):
-            _LOGGER.error(
-                "Sensor %s is %s while monitoring active -- treating as closed",
-                entity_id,
-                state.state,
+            admin_alerts.alert_soon(
+                self.hass,
+                level="error",
+                key=f"sensor:{entity_id}",
+                title="Secure Me - Sensor Missing",
+                message=(
+                    f"Sensor '{entity_id}' in zone '{zone.zone_id}' has disappeared "
+                    f"from Home Assistant. Check if the device is still connected."
+                ),
             )
             changed = zone.update_sensor_state(entity_id, False)
             return changed, zone if changed else None
 
+        # EDGE CASE: unavailable/unknown while monitoring
+        # 3.10 (B-20): an unavailable sensor is reported to the user as an
+        # error AND counts as open, so the alarm still triggers. A dead sensor
+        # must not look like a closed door. Note that Zigbee/WiFi flaps also
+        # reach this branch; async_sensor_state_changed still swallows a flap
+        # that returns to the same state, but the alarm can fire first.
+        if state.state in ("unavailable", "unknown"):
+            _LOGGER.error(
+                "Sensor %s is %s while monitoring active -- treating as open (alarm)",
+                entity_id,
+                state.state,
+            )
+            admin_alerts.alert_soon(
+                self.hass,
+                level="error",
+                key=f"sensor:{entity_id}",
+                title="Secure Me - Sensor Unavailable",
+                message=(
+                    f"Sensor '{entity_id}' in zone '{zone.zone_id}' is "
+                    f"'{state.state}' while the alarm is monitoring. It is "
+                    f"treated as open, so the alarm can trigger. Check the device."
+                ),
+            )
+            changed = zone.update_sensor_state(entity_id, True)
+            return changed, zone if changed else None
+
+        # The sensor reports a real state again: clear its admin alert, if any.
+        admin_alerts.resolve_soon(
+            self.hass,
+            key=f"sensor:{entity_id}",
+            title=f"Sensor {entity_id}",
+            message=f"Sensor '{entity_id}' is working again.",
+        )
         is_open = state.state in _OPEN_STATES
         changed = zone.update_sensor_state(entity_id, is_open)
 

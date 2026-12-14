@@ -163,12 +163,11 @@ class TestRetryExhaustion:
         hass.services.async_call = AsyncMock(side_effect=Exception("fail"))
         mod = ConcreteModule(hass)
 
-        await mod.async_call_service_with_retry("lock", "lock", action="lock_door")
-        NOTIFY.assert_called_once()
-        call_kwargs = NOTIFY.call_args
-        assert "Module Error" in call_kwargs.kwargs.get(
-            "title", ""
-        ) or "Module Error" in str(call_kwargs)
+        with patch("custom_components.secure_me.admin_alerts.alert_soon") as alert:
+            await mod.async_call_service_with_retry("lock", "lock", action="lock_door")
+        alert.assert_called_once()
+        assert alert.call_args.kwargs["level"] == "error"
+        assert alert.call_args.kwargs["title"] == "Secure Me - Module Error"
 
     @pytest.mark.asyncio
     async def test_retries_exactly_max_times(self):
@@ -215,10 +214,10 @@ class TestRecoveryAfterDegraded:
         mod = ConcreteModule(hass)
         mod._degraded = True  # Pre-set degraded
 
-        await mod.async_call_service_with_retry("light", "turn_on", action="arm")
-        NOTIFY.assert_called_once()
-        call_kwargs = NOTIFY.call_args
-        assert "Recovery" in str(call_kwargs)
+        with patch("custom_components.secure_me.admin_alerts.resolve_soon") as resolve:
+            await mod.async_call_service_with_retry("light", "turn_on", action="arm")
+        resolve.assert_called_once()
+        assert resolve.call_args.kwargs["title"] == "Secure Me - Recovery"
 
     @pytest.mark.asyncio
     async def test_no_recovery_notification_if_not_previously_degraded(self):

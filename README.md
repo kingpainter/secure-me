@@ -2,14 +2,14 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![HA Version](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-blue)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-2.5.2-green)](https://github.com/kingpainter/secure-me/releases)
+[![Version](https://img.shields.io/badge/version-3.0.0-green)](https://github.com/kingpainter/secure-me/releases)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-400%2B-brightgreen)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-blue)](https://www.python.org/)
 
 A comprehensive alarm system integration for Home Assistant with multi-zone support, 6 smart modules, NFC tag authentication, an interactive floorplan, advanced automation engine, and a modern configuration panel.
 
-**Version 2.5.2** is the current release. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
+**Version 3.0.0** is the current release. It has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
 
 ---
 
@@ -37,7 +37,7 @@ A comprehensive alarm system integration for Home Assistant with multi-zone supp
 - Allow Open flag: permanently bypass a sensor at all arm times (e.g. always-open window)
 - Sensor groups (anti-masking): require N sensors to activate within a time window
 - Sensor debouncing — prevents false alarms from flapping sensors
-- Graceful handling of unavailable/missing sensors
+- Unavailable or missing sensors count as open while monitoring, so the alarm triggers, and the admin is notified
 
 **6 Smart Modules** with Health Scoring
 | Module | Function | Retry Logic |
@@ -429,6 +429,7 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 Key versions:
+- **v3.0.0** (2026-12-14): Breaking changes: `secure_me.trigger` requires a code, `force` removed, Home Alone and smoke behaviour changed. Shared admin alerts (at most 2 pushes per day, lock failures always pushed). Unavailable sensors trigger the alarm. See CHANGELOG.
 - **v2.5.2** (2026-12-13): The floorplan image is no longer public under `/local/`. It is kept in `config/secure_me_private/` and served only to admins. See CHANGELOG.
 - **v2.5.1** (2026-12-13): Security audit fixes (admin and code checks, NFC PIN default), frontend and backend stability fixes, cleanup of unused code. See CHANGELOG for the full list; versions 2.3.1, 2.4.0 and 2.5.0 have no separate entries
 - **v2.3.0**: Admin required for skip_delay and read-only websocket commands
@@ -444,7 +445,7 @@ Key versions:
 MIT License — see [LICENSE](LICENSE) for details.
 
 **Developer:** KingPainter
-**Version:** 2.5.2
+**Version:** 3.0.0
 **Repository:** [github.com/kingpainter/secure-me](https://github.com/kingpainter/secure-me)
 **Python:** 3.13+
 **Tests:** 41 test files (CI is authoritative for count and coverage)
