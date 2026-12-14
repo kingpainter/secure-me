@@ -48,14 +48,16 @@ class _Problem:
 
 def _domain_data(hass: HomeAssistant) -> dict[str, Any]:
     """Return hass.data[DOMAIN], or an empty dict when hass has no usable data."""
-    data = getattr(hass, "data", None)
+    data: Any = getattr(hass, "data", None)
     if not isinstance(data, dict):
         return {}
-    return data.setdefault(DOMAIN, {})
+    domain: dict[str, Any] = data.setdefault(DOMAIN, {})
+    return domain
 
 
 def _problems(hass: HomeAssistant) -> dict[str, _Problem]:
-    return _domain_data(hass).setdefault("admin_alerts", {})
+    problems: dict[str, _Problem] = _domain_data(hass).setdefault("admin_alerts", {})
+    return problems
 
 
 def _day(now: float) -> tuple[int, int]:
