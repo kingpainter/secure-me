@@ -8,7 +8,7 @@
  */
 
 const DOMAIN = "secure_me";
-const VERSION = "2.5.2";
+const VERSION = "3.0.0";
 
 // === Styles ===
 const panelStyles = `

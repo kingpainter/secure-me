@@ -14,7 +14,7 @@ This file just imports and registers them, and starts the notification
 dispatcher.
 """
 
-# VERSION = "2.5.2"
+# VERSION = "3.0.0"
 from __future__ import annotations
 
 import logging

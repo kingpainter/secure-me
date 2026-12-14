@@ -1,6 +1,6 @@
 """Shared helpers for Secure Me WebSocket sub-modules."""
 
-# VERSION = "2.5.2"
+# VERSION = "3.0.0"
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
