@@ -1,5 +1,32 @@
 # Secure Me - Changelog
 
+## [3.0.0] - 2026-12-14
+
+### Upgrade notes
+- `secure_me.trigger` requires a code. Calls without a code are rejected.
+- The `force` option is no longer accepted.
+- Home Alone (Alene) no longer uses the lights, lock or siren modules. Cameras stay active and motion is shown on the floorplan only.
+- Smoke always sounds the siren, in every mode and when the alarm is disarmed.
+
+### Fixed
+- Vacation and Home Alone arming now runs the module arm sequence, not only the state change.
+- Presence entities resubscribe when the set of tracked users changes.
+- Names are HTML-escaped in the panel.
+- Auto-action configuration is validated before it is saved.
+
+### Changed
+- Minimum code length is 4 characters.
+- Default siren volume is 100.
+- Panel no longer loads Google Fonts and no longer uses inline event handlers.
+- `iot_class` is calculated.
+- Test files are named by subject, following Home Assistant conventions.
+
+### Removed
+- The climate module. It was not used.
+
+### Tests
+- 877 tests pass. Ruff format and ruff check are clean for `custom_components/secure_me/`.
+
 ## [2.5.2] - 2026-12-13
 
 ### Security
