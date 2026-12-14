@@ -239,6 +239,9 @@ class SecureMePresence(CoordinatorEntity[SecureMeCoordinator], BinarySensorEntit
         }
         # Subscriptions to tracker entity state changes
         self._tracker_unsubs: list[Any] = []
+        # B-23: the exact set of entities we are subscribed to, so updates can
+        # tell whether anything changed without counting handles.
+        self._subscribed_trackers: frozenset[str] = frozenset()
         self._last_anyone_home: bool | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -258,7 +261,8 @@ class SecureMePresence(CoordinatorEntity[SecureMeCoordinator], BinarySensorEntit
         for user in self.coordinator.store.get_users().values():
             if not user.get("enabled", True):
                 continue
-            tracker = user.get("tracker_entity", "")
+            # B-23: read person_entity first (canonical), tracker_entity as legacy.
+            tracker = user.get("person_entity") or user.get("tracker_entity", "")
             if tracker and "." in tracker:
                 trackers.append(tracker)
         return trackers
@@ -271,6 +275,7 @@ class SecureMePresence(CoordinatorEntity[SecureMeCoordinator], BinarySensorEntit
         """
         self._unsubscribe_trackers()
         trackers = self._get_tracker_entities()
+        self._subscribed_trackers = frozenset(trackers)
         if not trackers:
             _LOGGER.debug("SecureMePresence: no tracker entities configured on users")
             return
@@ -346,13 +351,9 @@ class SecureMePresence(CoordinatorEntity[SecureMeCoordinator], BinarySensorEntit
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle coordinator update — also re-subscribe if user list changed."""
-        current_trackers = self._get_tracker_entities()
-        # Detect if the tracked set has changed (user added/removed/edited)
-        # by comparing count against number of active subscriptions.
-        if (
-            len(current_trackers) != len(self._tracker_unsubs)
-            or not self._tracker_unsubs
-        ):
+        # B-23: resubscribe only when the tracked set actually changed
+        # (user added, removed or re-pointed), not on every tick.
+        if frozenset(self._get_tracker_entities()) != self._subscribed_trackers:
             self._subscribe_trackers()
         self.async_write_ha_state()
 

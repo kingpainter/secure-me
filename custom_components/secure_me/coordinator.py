@@ -1270,7 +1270,13 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         await self.module_dispatcher.execute_disarm()
 
     async def _execute_modules_trigger(self) -> None:
-        await self.module_dispatcher.execute_trigger()
+        # Home Alone is monitoring, not an intrusion alarm: the siren stays silent.
+        arm_mode = (
+            "home_alone"
+            if self._last_arm_mode == STATE_ALARM_ARMED_HOME_ALONE
+            else None
+        )
+        await self.module_dispatcher.execute_trigger(arm_mode)
 
     def update_module_config(self, module_id: str, config: dict[str, Any]) -> bool:
         """Re-initialize a module with updated configuration."""

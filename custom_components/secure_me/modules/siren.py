@@ -186,6 +186,10 @@ class SirenModule(AlarmModule):
         _LOGGER.info("Siren module: all sirens stopped")
         return True
 
+    async def async_smoke_alarm(self) -> bool:
+        """Sound the sirens for smoke. Used in Home Alone, where intrusion never sounds them."""
+        return await self.async_trigger()
+
     async def async_trigger(self) -> bool:
         """Activate all configured sirens when alarm triggers."""
         if not self.enabled:

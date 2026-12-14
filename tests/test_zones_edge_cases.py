@@ -14,7 +14,7 @@ That anti-pattern meant these tests could stay green even when the real
 module regressed -- which is exactly what happened: a bug where
 Zone.update_sensor_state() reported "changed" based on the zone's aggregate
 is_triggered flag rather than the specific sensor's own state shipped
-undetected (only caught later by test_v1_2_0.py's real-module Home Alone
+undetected (only caught later by test_core_features.py's real-module Home Alone
 dispatch tests). Every test below now exercises the real ZoneManager/Zone
 classes via the real `hass` pytest fixture instead of a hand-rolled mirror.
 One assertion was also corrected while migrating: the old mirror asserted a
@@ -229,7 +229,7 @@ class TestCheckOpenSensors:
 # NOTE: this guard actually lives in coordinator.py's _zone_triggered(), not
 # in zones.py -- these two tests illustrate the guard's boolean logic only.
 # Full end-to-end coverage of the real guard lives in test_state_machine*.py
-# and test_v1_2_0.py, which exercise the real coordinator/state machine.
+# and test_core_features.py, which exercise the real coordinator/state machine.
 
 class TestExitDelayGuard:
     """Sensor opening during exit delay should not trigger alarm."""
@@ -257,7 +257,7 @@ class TestSensorDebounce:
     """Rapid sensor flapping within 500ms fires the trigger callback only
     once. Exercises the real debounce inside start_monitoring's internal
     _sensor_state_changed handler end-to-end (not a standalone mirrored
-    method), the same way test_v1_2_0.py's Home Alone dispatch tests do."""
+    method), the same way test_core_features.py's Home Alone dispatch tests do."""
 
     @pytest.mark.asyncio
     async def test_first_trigger_fires_callback(self, hass):
@@ -320,7 +320,7 @@ class TestSensorDebounce:
         """Debounce is per-entity -- one door flapping must not suppress a
         genuine trigger from a different door in the same zone. This is the
         same regression covered for the Home Alone dispatch path in
-        test_v1_2_0.py::TestHomeAloneDoorDispatchDebounce, exercised here for
+        test_core_features.py::TestHomeAloneDoorDispatchDebounce, exercised here for
         the main (non-Home-Alone) trigger_callback path."""
         hass.states.async_set("binary_sensor.door1", "off", {"device_class": "door"})
         hass.states.async_set("binary_sensor.door2", "off", {"device_class": "door"})

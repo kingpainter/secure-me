@@ -60,7 +60,7 @@ async def test_execute_arm_passes_its_own_mode_to_modules():
     d = ModuleDispatcher.__new__(ModuleDispatcher)
     seen = []
 
-    async def fake_dispatch(name, fn):
+    async def fake_dispatch(name, fn, **kwargs):
         seen.append((name, fn))
 
     d._dispatch = fake_dispatch  # type: ignore[method-assign]

@@ -35,6 +35,13 @@ from .modules import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Home Alone: the child is home alone, so lights, lock and siren stay out of
+# the arm sequence. Camera and TTS still run.
+_HOME_ALONE_SKIP_ON_ARM = frozenset({"lights", "lock", "siren"})
+# Home Alone is monitoring, not an intrusion alarm: a trigger never sounds the siren.
+# Smoke still sounds it, via SirenModule.async_smoke_alarm.
+_HOME_ALONE_SKIP_ON_TRIGGER = frozenset({"siren"})
+
 _MODULE_CLASSES: dict[str, Any] = {
     "camera": CameraModule,
     "lock": LockModule,
@@ -212,7 +219,9 @@ class ModuleDispatcher:
     # Arm / disarm / trigger dispatch
     # -------------------------------------------------------------------------
 
-    async def _dispatch(self, action: str, call: Any) -> None:
+    async def _dispatch(
+        self, action: str, call: Any, skip: frozenset[str] = frozenset()
+    ) -> None:
         """Call `call(module)` on every enabled module, firing EVENT_MODULE_ERROR
         for any that raise instead of letting one bad module abort the rest.
 
@@ -223,6 +232,8 @@ class ModuleDispatcher:
         automations listening for secure_me_module_error may match on it.
         """
         for mid, module in self.modules.items():
+            if mid in skip:
+                continue
             if module.enabled:
                 try:
                     await call(module)
@@ -243,14 +254,19 @@ class ModuleDispatcher:
         await self._dispatch("arm_night", lambda m: m.async_arm("night"))
 
     async def execute_arm(self, mode: str) -> None:
-        """Arm modules in the given mode (B-14: vacation and home_alone get their own mode)."""
-        await self._dispatch(f"arm_{mode}", lambda m: m.async_arm(mode))
+        """Arm modules in the given mode (B-14: vacation and home_alone get their own mode).
+
+        Home Alone skips lights, lock and siren (see _HOME_ALONE_SKIP_ON_ARM).
+        """
+        skip = _HOME_ALONE_SKIP_ON_ARM if mode == "home_alone" else frozenset()
+        await self._dispatch(f"arm_{mode}", lambda m: m.async_arm(mode), skip=skip)
 
     async def execute_disarm(self) -> None:
         await self._dispatch("disarm", lambda m: m.async_disarm())
 
-    async def execute_trigger(self) -> None:
-        await self._dispatch("trigger", lambda m: m.async_trigger())
+    async def execute_trigger(self, arm_mode: str | None = None) -> None:
+        skip = _HOME_ALONE_SKIP_ON_TRIGGER if arm_mode == "home_alone" else frozenset()
+        await self._dispatch("trigger", lambda m: m.async_trigger(), skip=skip)
 
     # -------------------------------------------------------------------------
     # Health / battery

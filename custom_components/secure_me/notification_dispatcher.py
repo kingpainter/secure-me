@@ -440,6 +440,16 @@ async def dispatch_home_alone_door_trigger(
             )
 
 
+async def _sound_siren_for_smoke(hass: HomeAssistant) -> None:
+    """Smoke always sounds the sirens, in every arm mode and when disarmed."""
+    coord = _get_coordinator(hass)
+    if coord is None:
+        return
+    siren = coord.module_dispatcher.modules.get("siren")
+    if siren is not None:
+        await siren.async_smoke_alarm()
+
+
 async def handle_home_alone_quick_response(hass: HomeAssistant, action: str) -> None:
     """Handle a tap on one of the two Home Alone push-notification quick-
     response buttons by speaking the corresponding message on the door's
@@ -705,6 +715,7 @@ class NotificationDispatcher:
 
     async def _fire_smoke_alert(self, sensor_name: str, entity_id: str) -> None:
         """Always-on critical alert — ignores notification toggle."""
+        await _sound_siren_for_smoke(self.hass)
         store = _get_store(self.hass)
         title = f"FIRE ALERT: {sensor_name}"
         default_message = (
