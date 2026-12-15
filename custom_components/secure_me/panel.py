@@ -63,7 +63,7 @@ async def async_register_panel(
     hass: HomeAssistant,
     sidebar_title: str = DEFAULT_SIDEBAR_TITLE,
     sidebar_icon: str = DEFAULT_SIDEBAR_ICON,
-    require_admin: bool = False,
+    require_admin: bool = True,
 ) -> None:
     """Register the Secure Me sidebar panel.
 
