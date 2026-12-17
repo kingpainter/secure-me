@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.4"
+# VERSION = "3.1.5"
 import asyncio
 import logging
 from typing import Any
@@ -354,8 +354,8 @@ class SirenModule(AlarmModule):
                     service_data={"gw_mac": self.gateway_mac},
                     blocking=False,
                 )
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.warning("Siren could not stop ringtone on shutdown: %s", err)
         await super().async_shutdown()
 
     async def _flash_gateway_light(self) -> None:

@@ -1,5 +1,15 @@
 # Secure Me - Changelog
 
+## [3.1.5] - 2026-12-17
+
+### Fixed
+- Background tasks started from presence events are tracked. Stopping Auto Actions cancels them, and their errors are logged (E-2).
+- The siren logs a warning when its ringtone cannot be stopped on shutdown, instead of ignoring the error (F-A3).
+- A failed panel test run shows an error message, not only a console entry (F-24).
+
+### Tests
+- New tests: `test_auto_actions_background_tasks.py` (3) and `test_siren_shutdown_reports_failure.py` (1). 944 tests pass in the local check; CI is authoritative.
+
 ## [3.1.4] - 2026-12-17
 
 ### Fixed

@@ -1,5 +1,5 @@
 # Services for Secure Me integration
-# VERSION = "3.1.4"
+# VERSION = "3.1.5"
 
 arm_away:
   name: Arm Away

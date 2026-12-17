@@ -8,7 +8,7 @@
  */
 
 const DOMAIN = "secure_me";
-const VERSION = "3.1.4";
+const VERSION = "3.1.5";
 
 // === Styles ===
 const panelStyles = `
@@ -3762,6 +3762,8 @@ class SecureMePanelCore extends HTMLElement {
 
     try {
       const result = await this._callWS("run_test", { test_type: testType });
+      // F-24: _callWS returns null on failure. Say so instead of failing silently.
+      if (!result) this._toast("Testen kunne ikke køres. Se loggen for detaljer.", "error");
       if (result) {
         const [health, testResults] = await Promise.all([
           this._callWS("get_health_summary"),
@@ -3772,6 +3774,7 @@ class SecureMePanelCore extends HTMLElement {
       }
     } catch (err) {
       console.error("Test failed:", err);
+      this._toast("Testen fejlede. Se loggen for detaljer.", "error");
     }
 
     this._testRunning = false;

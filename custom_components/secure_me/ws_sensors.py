@@ -1,6 +1,6 @@
 """WebSocket API — Sensor, Zone and User commands for Secure Me."""
 
-# VERSION = "3.1.4"
+# VERSION = "3.1.5"
 from __future__ import annotations
 
 import logging

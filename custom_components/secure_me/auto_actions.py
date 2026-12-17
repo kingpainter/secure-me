@@ -16,10 +16,11 @@ State machine per action:
 
 from __future__ import annotations
 
-# VERSION = "3.1.4"
+# VERSION = "3.1.5"
 import asyncio
 import logging
 import time
+from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -105,6 +106,8 @@ class AutoActionsManager:
         self._arrival_task: asyncio.Task[None] | None = None
         # v1.5.x: Delayed disarm-recheck task (see _handle_alarm_disarmed())
         self._recheck_task: asyncio.Task[None] | None = None
+        # E-2: background tasks started from event callbacks; cancelled on stop.
+        self._spawned_tasks: set[asyncio.Task[None]] = set()
 
         # v2.2.0: Lock for protecting concurrent access to _done_actions and _action_results
         # Race condition fix: these dicts are modified from multiple async contexts
@@ -189,7 +192,7 @@ class AutoActionsManager:
             "AutoActionsManager started -- monitoring %d Secure Me user tracker(s)",
             len(self._tracker_entities),
         )
-        self.hass.async_create_task(self._check_initial_presence())
+        self._spawn(self._check_initial_presence())
 
     @callback
     def async_refresh_trackers(self) -> None:
@@ -244,6 +247,24 @@ class AutoActionsManager:
         )
         await self._on_home_empty()
 
+    def _spawn(self, coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
+        """Start a background task that async_stop() cancels (E-2).
+
+        Nothing awaits these tasks, so their errors are logged here.
+        """
+        task = self.hass.async_create_task(coro)
+        self._spawned_tasks.add(task)
+        task.add_done_callback(self._on_spawned_task_done)
+        return task
+
+    def _on_spawned_task_done(self, task: asyncio.Task[None]) -> None:
+        self._spawned_tasks.discard(task)
+        if task.cancelled():
+            return
+        err = task.exception()
+        if err is not None:
+            _LOGGER.error("AutoActions background task failed: %s", err)
+
     async def async_stop(self) -> None:
         """Cancel all pending tasks and unregister listener."""
         if self._unsub_listener:
@@ -265,6 +286,12 @@ class AutoActionsManager:
                 _LOGGER.error("Failed to unsubscribe: %s", err)
             self._unsub_stale_check = None
         await self._cancel_all_action_tasks()
+        # E-2: cancel background tasks started by event callbacks.
+        spawned = [t for t in self._spawned_tasks if not t.done()]
+        for spawned_task in spawned:
+            spawned_task.cancel()
+        if spawned:
+            await asyncio.gather(*spawned, return_exceptions=True)
         # v2.2.0: Properly await task cancellation
         for task_attr in ["_arrival_task", "_recheck_task"]:
             task = getattr(self, task_attr, None)
@@ -312,7 +339,7 @@ class AutoActionsManager:
             # Check if ALL persons are now away
             if self._all_persons_away():
                 self._mark_all_away_if_needed()
-                self.hass.async_create_task(self._on_home_empty())
+                self._spawn(self._on_home_empty())
         else:
             # Someone arrived (or state unknown) -- start arrival confirmation.
             # v1.5.x: also trigger when a disarm-recheck task is pending --
@@ -326,7 +353,7 @@ class AutoActionsManager:
                 self._recheck_task is not None and not self._recheck_task.done()
             )
             if self._home_empty or self._action_tasks or recheck_pending:
-                self.hass.async_create_task(self._on_person_arrived(entity_id, new_val))
+                self._spawn(self._on_person_arrived(entity_id, new_val))
 
     # -------------------------------------------------------------------------
     # Home empty / person arrived
@@ -943,7 +970,7 @@ class AutoActionsManager:
                 "AutoActions: periodic check found all tracked users away "
                 "(stale-tracker timeout elapsed) -- treating house as empty"
             )
-            self.hass.async_create_task(self._on_home_empty())
+            self._spawn(self._on_home_empty())
 
     def _all_persons_away(self) -> bool:
         """Return True if every tracked Secure Me user is currently away.
