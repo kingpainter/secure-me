@@ -147,10 +147,14 @@ async def async_register_panel(
         for module_url, module_name in PANEL_MODULE_FILES:
             module_file = os.path.join(panel_dir, module_name)
             if os.path.isfile(module_file):
-                paths.append(StaticPathConfig(module_url, module_file, cache_headers=False))
+                paths.append(
+                    StaticPathConfig(module_url, module_file, cache_headers=False)
+                )
             else:
                 _LOGGER.warning(
-                    "Secure Me: panel module %s not found at %s", module_name, module_file
+                    "Secure Me: panel module %s not found at %s",
+                    module_name,
+                    module_file,
                 )
         if os.path.isfile(floorplan_module_file):
             paths.append(
