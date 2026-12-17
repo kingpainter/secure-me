@@ -12,7 +12,7 @@
       }
     },
     "error": {
-      "code_too_short": "Alarm kode skal være mindst 4 tegn"
+      "code_too_short": "Alarm kode skal være mindst 4 cifre"
     },
     "abort": {
       "already_configured": "Secure Me er allerede konfigureret"

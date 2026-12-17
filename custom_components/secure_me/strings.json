@@ -12,7 +12,7 @@
       }
     },
     "error": {
-      "code_too_short": "Alarm code must be at least 4 characters"
+      "code_too_short": "Alarm code must be at least 4 digits"
     },
     "abort": {
       "already_configured": "Secure Me is already configured"

@@ -403,7 +403,7 @@ async def ws_save_user(
         connection.send_error(
             msg["id"],
             "code_too_short",
-            "Alarm kode skal være mindst 4 tegn",
+            "Alarm kode skal være mindst 4 cifre",
         )
         return
     error = _validate_user(msg["config"])
