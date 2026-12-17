@@ -1,9 +1,9 @@
 # Secure Me — Alarm Control API Contract
 
-> **Version:** 2.5.2
+> **Version:** 3.1.2
 > **Formål:** Formel, versioneret beskrivelse af hvordan eksterne forbrugere
 > (Lovelace-kort, automations, scripts) skal styre og aflæse Secure Me's
-> alarm-entitet. Opdateret i v2.5.1: `force` er fjernet fra arm-services, og arm kræver altid en gyldig kode. NFC-tags kræver PIN som standard.
+> alarm-entitet. Opdateret i v3.1.2: arm blokeres når en lås, en dør- eller en vinduessensor er utilgængelig (se `secure_me_arm_failed`). Opdateret i v2.5.1: `force` er fjernet fra arm-services, og arm kræver altid en gyldig kode. NFC-tags kræver PIN som standard.
 >
 > Dette dokument beskriver:
 > 1. `alarm_control_panel`-entiteten og arm/disarm-veje
@@ -269,7 +269,7 @@ Tags uden PIN virker dermed uden kode, også når en global kode er sat op. Det 
 | `secure_me_armed` | `mode` (str), `armed_by` (str), `armed_by_id` (str \| null) | Alarmen blev armeret |
 | `secure_me_disarmed` | `disarmed_by` (str), `disarmed_by_id` (str \| null) | Alarmen blev disarmeret |
 | `secure_me_triggered` | `triggered_by` (str) | Alarmen blev udløst |
-| `secure_me_arm_failed` | `command` (str), `open_sensors` (list), `bypassed_sensors` (list) | Arm mislykkedes grundet åbne sensorer |
+| `secure_me_arm_failed` | `command` (str), `open_sensors` (list), `bypassed_sensors` (list), `unavailable_locks` (list) | Arm mislykkedes grundet åbne sensorer eller en utilgængelig lås. Ved en død lås er `open_sensors` tom og `unavailable_locks` indeholder de berørte lås-entiteter. Døde dør- og vinduessensorer tæller som åbne sensorer. Døde bevægelsessensorer blokerer ikke arming. |
 | `secure_me_module_error` | `module` (str), `action` (str), `error` (str) | Modul fejlede under udførelse |
 | `secure_me_tag_scanned` | `tag_id`, `tag_name`, `action`, `success`, `error`, `alarm_state`, `pin_required`, `pin_verified` | Et registreret NFC tag blev scannet. `pin_verified` er `null` når tagget ikke kræver PIN. PIN-koden logges eller sendes aldrig i eventet. |
 | `secure_me_code_locked` | `lockout_seconds` (int) | Kodeindtastning er låst efter gentagne fejl (5 fejl på 10 min, låst i 10 min) |
@@ -293,6 +293,8 @@ blev introduceret.
 
 | Version | Dato | Vigtigste ændringer |
 |---------|------|---------------------|
+| 3.1.2 | 2026-12-17 | Ingen API-ændringer. Versionsnummer opdateret. |
+| 3.1.0 | 2026-12-14 | Arm blokeres ved utilgængelige låse og dør-/vinduessensorer. `secure_me_arm_failed` har `unavailable_locks`. Fejl sendes som push til admin. |
 | 2.5.2 | 2026-12-13 | Plantegningen er ikke længere offentlig under `/local/`. Den hentes kun af admin via `get_floorplan` (inline data URL). |
 | 2.5.1 | 2026-12-13 | Admin- og kodekrav for arm, trigger og tests. NFC-tags kræver PIN som standard. `force` fjernet fra arm-services. v1 Fake Presence-kommandoen fjernet. Ingen separate noter for 2.3.1, 2.4.0 og 2.5.0. |
 | 2.3.0 | 2026-11-16 | `skip_delay` og alle `get_*`-websocket-kommandoer kræver admin. Remote PIN med global kode dokumenteret (kræver stadig `code`). |

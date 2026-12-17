@@ -1,8 +1,8 @@
 # Secure Me — Architecture & Design
 
-**Version:** 2.5.2  
-**Date:** 2026-12-13  
-**Status:** Production Ready (v2.5.2)
+**Version:** 3.1.2  
+**Date:** 2026-12-17  
+**Status:** Production Ready (v3.1.2)
 
 ---
 
@@ -198,7 +198,22 @@ The `test_auto_actions_engine*.py` files named in earlier versions of this docum
 - `NotificationDispatcher` has handlers for triggered, armed, disarmed, arming, pending and sensor state changes (`_on_*` methods). `async_setup_dispatcher` creates it.
 - Helper functions: `_dispatch_for_trigger`, `_send_push`, `_send_tts_to_user`, `dispatch_low_battery`, `dispatch_home_alone_door_trigger` and `handle_home_alone_quick_response`.
 
-**Offline Testability:** not applicable. Notifications are Home Assistant service calls.  
+**Offline Testability:** not applicable. Notifications are Home Assistant service calls.
+
+### 3.4.1 Admin Alerts (`admin_alerts.py`)
+
+**Purpose:** One shared system for errors and warnings that an admin must see, such as a failed lock, an unavailable sensor, or a module error. Each problem is sent as a push to the admin users, not as a per-problem push.
+
+**Rules:**
+- Deduplication: the same problem key is not sent again within 15 minutes.
+- The first push for a problem is sent immediately.
+- Pushes are capped at 2 per day in total across all problems (`DAILY_PUSH_CAP`).
+- Critical alerts (`critical=True`) bypass the daily cap. Lock failures are critical.
+- When a problem is fixed, a resolved push is sent for locks and sensors.
+
+**Functions:** `alert_soon` and `async_alert` raise an alert. `resolve_soon` and `async_resolve` clear one.
+
+**Code:** `custom_components/secure_me/admin_alerts.py`. Keys are scoped by source, for example `lock:<entity_id>` and `sensor:<entity_id>`.  
 **Test Files:**
 - `test_notification_dispatcher.py` (10 test functions)
 
@@ -583,8 +598,8 @@ The real NFC tests are in `tests/test_nfc_tag_handling.py`. The old snippet was 
 ---
 
 **Maintained by:** Secure Me Team  
-**Last Updated:** 2026-12-13  
-**Status:** Production Ready (v2.5.2)  
+**Last Updated:** 2026-12-17  
+**Status:** Production Ready (v3.1.2)  
 **Test Coverage:** see CI (not re-verified locally)  
 **Code Quality:** Zero linting violations (Ruff), strict type hints (PEP 563)
 
