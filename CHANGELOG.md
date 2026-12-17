@@ -1,5 +1,18 @@
 # Secure Me - Changelog
 
+## [3.1.3] - 2026-12-17
+
+### Security
+- Deleting a user also deletes that user's NFC tags. A scanned tag whose user no longer exists is ignored, so it cannot arm or disarm the alarm (N-2).
+- An admin profile can only be deleted by a caller that is linked to its own Secure Me profile. Other callers get the `unlinked_admin` error (1.10, part 2).
+- Names and IDs shown in panel dialogs (TTS speakers, entity lists, NFC tag IDs) are escaped before they are inserted as HTML (F-13).
+
+### Fixed
+- The minimum-code message now says "4 digits" (English) and "4 cifre" (Danish), matching the panel's digits-only rule. The backend check is unchanged (B-42).
+
+### Tests
+- New tests for NFC tags of deleted users and for the admin deletion guard. 914 tests pass in the local check; CI is authoritative.
+
 ## [3.1.2] - 2026-12-17
 
 ### Fixed

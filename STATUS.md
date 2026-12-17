@@ -1,6 +1,6 @@
 # Secure Me — Development Status
 
-## Current version: 3.1.2 (2026-12-17)
+## Current version: 3.1.3 (2026-12-17)
 
 Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
 
@@ -226,9 +226,9 @@ Three independent engines extracted from monolithic coordinator:
 
 ---
 
-## Test Suite Status (v3.1.2)
+## Test Suite Status (v3.1.3)
 
-- 910 tests pass in the local 3.1.2 check (pytest, mypy strict, ruff). CI is authoritative
+- 914 tests pass in the local 3.1.3 check (pytest, mypy strict, ruff). CI is authoritative
 - GitHub Actions: HACS validation and Hassfest compliance (from earlier notes; not re-verified)
 - Zero linting violations (Ruff) from earlier notes; not re-verified in this pass
 
@@ -251,11 +251,11 @@ The per-category test table that used to be here was not based on a count and ha
 - Test suite, CI, linting and type-hint claims from earlier notes were not re-verified in this pass
 
 ### Documentation Status
-- README.md — updated to v3.1.2 (2026-12-17)
-- API.md — updated to v3.1.2 (2026-12-17): arm blocked by dead locks and door/window sensors, `unavailable_locks` added
-- ARCHITECTURE.md — updated to v3.1.2 (2026-12-17): admin alerts section added
-- STATUS.md — updated to v3.1.2 (2026-12-17)
-- CHANGELOG.md — 3.1.2 entry added (2026-12-17)
+- README.md — updated to v3.1.3 (2026-12-17)
+- API.md — updated to v3.1.3 (2026-12-17): arm blocked by dead locks and door/window sensors, `unavailable_locks` added
+- ARCHITECTURE.md — updated to v3.1.3 (2026-12-17): admin alerts section added
+- STATUS.md — updated to v3.1.3 (2026-12-17)
+- CHANGELOG.md — 3.1.3 entry added (2026-12-17)
 
 ### Next Steps (Optional)
 1. Update `quality_scale.yaml` (stale test counts, HA version, doc sizes). Two copies exist (root and `custom_components/secure_me/`); decide which is canonical
@@ -268,6 +268,7 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 3.1.3 | 2026-12-17 | NFC tags removed with their user, admin deletion needs a linked caller, panel escaping |
 | 3.1.2 | 2026-12-17 | Shutdown save of pending data, camera warm-up fix, version numbers aligned after 3.1.1 |
 | 3.1.0 | 2026-12-14 | Admin push alerts, arming blocked by dead locks and door/window sensors |
 | 2.5.2 | 2026-12-13 | Floorplan image moved out of the public `www/` folder (B-10). |

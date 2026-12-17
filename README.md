@@ -2,14 +2,14 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![HA Version](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-blue)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-3.1.2-green)](https://github.com/kingpainter/secure-me/releases)
+[![Version](https://img.shields.io/badge/version-3.1.3-green)](https://github.com/kingpainter/secure-me/releases)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-400%2B-brightgreen)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-blue)](https://www.python.org/)
 
 A comprehensive alarm system integration for Home Assistant with multi-zone support, 6 smart modules, NFC tag authentication, an interactive floorplan, advanced automation engine, and a modern configuration panel.
 
-**Version 3.1.2** is the current release. Version 3.0.0 has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
+**Version 3.1.3** is the current release. Version 3.0.0 has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
 
 ---
 
@@ -429,6 +429,7 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 Key versions:
+- **v3.1.3** (2026-12-17): NFC tags are removed with their user, and tags of deleted users are ignored. An admin profile can only be deleted by a linked admin. Panel values are escaped in HTML. The minimum-code message says digits.
 - **v3.1.2** (2026-12-17): Pending changes are saved at shutdown. Version numbers are consistent in all files.
 - **v3.1.0** (2026-12-14): Shared admin alerts for errors and warnings (at most 2 pushes per day, lock failures always pushed). Unavailable sensors trigger the alarm. See CHANGELOG.
 - **v3.0.0** (2026-12-14): Breaking changes: `secure_me.trigger` requires a code, `force` removed, Home Alone and smoke behaviour changed. See CHANGELOG.
@@ -447,7 +448,7 @@ Key versions:
 MIT License — see [LICENSE](LICENSE) for details.
 
 **Developer:** KingPainter
-**Version:** 3.1.2
+**Version:** 3.1.3
 **Repository:** [github.com/kingpainter/secure-me](https://github.com/kingpainter/secure-me)
 **Python:** 3.13+
 **Tests:** 41 test files (CI is authoritative for count and coverage)
