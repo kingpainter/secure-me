@@ -1,5 +1,14 @@
 # Secure Me - Changelog
 
+## [3.1.2] - 2026-12-17
+
+### Fixed
+- Pending changes are written to storage when the integration shuts down, instead of waiting up to 10 seconds. A crash in that window could lose the last changes (N-3).
+- The 3.1.1 bump changed only three files, so most version numbers still said 3.1.0. All version locations now agree, and `validate_version.py` passes.
+
+### Tests
+- 908 tests pass. Ruff format, ruff check and `mypy --strict` are clean for `custom_components/secure_me/`.
+
 ## [3.1.0] - 2026-12-14
 
 ### Upgrade notes

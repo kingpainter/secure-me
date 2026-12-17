@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.0"
+# VERSION = "3.1.2"
 import asyncio
 import logging
 from typing import Any
@@ -93,7 +93,10 @@ class CameraModule(AlarmModule):
             _LOGGER.info("Camera module: POE warm-up cancelled")
             raise
         finally:
-            self._post_arm_task = None
+            # Only clear the slot if this task still owns it. A cancelled
+            # warm-up runs its finally after a new arm has stored its own task.
+            if self._post_arm_task is asyncio.current_task():
+                self._post_arm_task = None
 
     async def _async_enable_recording(self) -> None:
         if self.auto_record and self.recording_entities:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.0"
+# VERSION = "3.1.2"
 import asyncio
 import logging
 import time
@@ -1609,6 +1609,14 @@ class SecureMeCoordinator(DataUpdateCoordinator):
     async def async_shutdown(self) -> None:
         """Shutdown coordinator."""
         _LOGGER.info("Shutting down coordinator")
+
+        # N-3: write pending changes now. The store otherwise waits up to
+        # SAVE_DELAY seconds, and a crash in that window would lose them.
+        if hasattr(self, "store") and self.store:
+            try:
+                await self.store.async_save()
+            except Exception as err:
+                _LOGGER.error("Could not save Secure Me data on shutdown: %s", err)
 
         # Unregister push event listener
         if hasattr(self, "_push_unsub") and self._push_unsub is not None:
