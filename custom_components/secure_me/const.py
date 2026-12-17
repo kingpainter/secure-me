@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.3"
+# VERSION = "3.1.4"
 from homeassistant.const import Platform
 
 # Integration domain
 DOMAIN = "secure_me"
 
 # Version and device info
-VERSION = "3.1.3"
+VERSION = "3.1.4"
 
 # -- Error handling ----------------------------------------------------------
 DEFAULT_RETRY_MAX = 3
@@ -18,7 +18,6 @@ DEFAULT_RETRY_BACKOFF = 2.0
 
 # Notification IDs (persistent_notification)
 NOTIFY_ID_MODULE_ERROR = "secure_me_module_error"
-NOTIFY_ID_RECOVERY = "secure_me_recovery"
 NOTIFY_ID_FAKE_PRESENCE = "secure_me_fake_presence"
 NOTIFY_ID_AUTO_ACTIONS = "secure_me_auto_actions"
 

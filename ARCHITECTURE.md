@@ -1,8 +1,8 @@
 # Secure Me — Architecture & Design
 
-**Version:** 3.1.3  
+**Version:** 3.1.4  
 **Date:** 2026-12-17  
-**Status:** Production Ready (v3.1.3)
+**Status:** Production Ready (v3.1.4)
 
 ---
 
@@ -599,7 +599,7 @@ The real NFC tests are in `tests/test_nfc_tag_handling.py`. The old snippet was 
 
 **Maintained by:** Secure Me Team  
 **Last Updated:** 2026-12-17  
-**Status:** Production Ready (v3.1.3)  
+**Status:** Production Ready (v3.1.4)  
 **Test Coverage:** see CI (not re-verified locally)  
 **Code Quality:** Zero linting violations (Ruff), strict type hints (PEP 563)
 

@@ -8,7 +8,7 @@
  */
 
 const DOMAIN = "secure_me";
-const VERSION = "3.1.3";
+const VERSION = "3.1.4";
 
 // === Styles ===
 const panelStyles = `
@@ -897,7 +897,9 @@ class SecureMePanelCore extends HTMLElement {
     // F-3: send only the toggled sensor. The backend merges per entity and
     // per field, so other sensors and their settings are left untouched.
     const bulk = { [entityId]: { enabled: !!sensor.enabled } };
-    await this._callWS("save_sensors", { sensors: bulk });
+    const ok = await this._callWS("save_sensors", { sensors: bulk });
+    // F-23: roll back the optimistic toggle when the save failed (_callWS returns null).
+    if (ok === null) sensor.enabled = !sensor.enabled;
     this._render();
   }
 
@@ -906,7 +908,9 @@ class SecureMePanelCore extends HTMLElement {
     if (!mod) return;
     mod.enabled = !mod.enabled;
     if (mod.enabled) this._expandedModule = moduleId;
-    await this._callWS("save_module", { module_id: moduleId, config: mod });
+    const ok = await this._callWS("save_module", { module_id: moduleId, config: mod });
+    // F-23: roll back the optimistic toggle when the save failed.
+    if (ok === null) mod.enabled = !mod.enabled;
     this._modulesRenderCache = null;  // invalidate cache after save
     this._render();
   }
@@ -2525,7 +2529,8 @@ class SecureMePanelCore extends HTMLElement {
         markers:   fp.markers || {},  // sensor pin positions for live-view
       };
     }
-    this._floorplanLoaded = true;
+    // F-22: mark loaded only on success, so a failed load is retried on the next visit.
+    if (fp) this._floorplanLoaded = true;
     this._render();
   }
 
@@ -3912,7 +3917,7 @@ class SecureMePanelCore extends HTMLElement {
     const rows = (current[spec.listKey] || []).map((r, i) => ({ ...r, id: r.id || Date.now() + i }));
     if (rows.length === 0) rows.push(spec.newRow());
     this._tempConfig = { [spec.listKey]: rows };
-    if (spec.search?.reset) this[`_${spec.search.prop}`] = "";
+    if (spec.search?.reset) this._entitySearch = {};
     this._showDialog = key;
     this._render();
   }
@@ -4242,7 +4247,9 @@ class SecureMePanelCore extends HTMLElement {
   _renderLockRow(lock, idx) {
     const domainLocks = this._availableEntities.lock || [];
     const allEntities = this._allEntities || [];
-    const search = (this._lockSearch || "").toLowerCase();
+    // F-27: the typed text is kept per row, so a re-render does not clear it.
+    const searchText = (this._entitySearch || {})[`lockSearch:${lock.id}`] || "";
+    const search = searchText.toLowerCase();
     const filtered = search.length > 1
       ? allEntities.filter(e => e.name.toLowerCase().includes(search) || e.entity_id.toLowerCase().includes(search)).slice(0, 20)
       : domainLocks;
@@ -4260,7 +4267,7 @@ class SecureMePanelCore extends HTMLElement {
                 <input type="text" placeholder="Søg efter entiteter (skriv 2+ tegn)..." 
                   data-lock-search="${lock.id}"
                   style="flex:1;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;" 
-                  value="${search}">
+                  value="${esc(searchText)}">
               </div>
               <select data-lock-id="${lock.id}" data-field="entity_id" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
                 <option value="">-- Vælg entitet --</option>
@@ -4831,7 +4838,7 @@ class SecureMePanelCore extends HTMLElement {
       entities: this._tempConfig.entities,
       tts_service: this._tempConfig.tts_service || 'tts.cloud_say',
       language: this._tempConfig.language || 'da',
-      volume: (this._tempConfig.volume || 50) / 100,
+      volume: (this._tempConfig.volume ?? 50) / 100,
       custom_messages: this._tempConfig.custom_messages || [],
     };
 
@@ -5161,6 +5168,13 @@ class SecureMePanelCore extends HTMLElement {
       cb.addEventListener('change', () => {
         const allCbs = [...dlg.querySelectorAll('.notif-tts-sp')];
         const checked = allCbs.filter(c => c.checked).map(c => c.dataset.spEid);
+        // F-26: an empty list means "all speakers" to the backend, so the last
+        // speaker cannot be unticked. Tick it back and say why.
+        if (checked.length === 0) {
+          cb.checked = true;
+          this._toast("Vælg mindst én højtaler, eller slå tale fra", "error");
+          return;
+        }
         if (this._tempConfig) {
           this._tempConfig.tts_speakers = checked.length === allCbs.length ? [] : checked;
         }
@@ -5232,6 +5246,8 @@ class SecureMePanelCore extends HTMLElement {
     root.querySelectorAll(`input[${opts.searchAttr}]`).forEach(inp => {
       inp.addEventListener("input", () => {
         const rowId = inp.dataset[opts.searchProp];
+        this._entitySearch = this._entitySearch || {};
+        this._entitySearch[`${opts.searchProp}:${rowId}`] = inp.value;
         const search = inp.value.toLowerCase();
         const allEntities = this._allEntities || [];
         const domainEntities = this._availableEntities[opts.domain] || [];
@@ -5291,7 +5307,10 @@ class SecureMePanelCore extends HTMLElement {
         const zone = this._data.zones[id];
         if (zone) {
           zone.enabled = !zone.enabled;
-          this._callWS("save_zone", { zone_id: id, config: zone });
+          // F-23: roll back the optimistic toggle when the save failed.
+          this._callWS("save_zone", { zone_id: id, config: zone }).then(ok => {
+            if (ok === null) { zone.enabled = !zone.enabled; this._render(); }
+          });
           this._render();
         }
       });

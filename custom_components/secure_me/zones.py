@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.3"
+# VERSION = "3.1.4"
 import asyncio
 import logging
 import time
@@ -23,9 +23,6 @@ _LOGGER = logging.getLogger(__name__)
 # States that mean a sensor is "open" / triggered
 _OPEN_STATES = frozenset({"on", "open", "detected", "unlocked"})
 
-
-# All valid arm modes
-ALL_ARM_MODES = frozenset({"away", "home", "night", "vacation", "home_alone"})
 
 # Default arm_modes if not specified (away only — safe default)
 DEFAULT_ARM_MODES = ["away"]

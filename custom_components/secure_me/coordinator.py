@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.3"
+# VERSION = "3.1.4"
 import asyncio
 import logging
 import time
@@ -109,6 +109,99 @@ async def _refuse_arm_for_dead_locks(coordinator: Any, command: str) -> bool:
         {"command": command, "open_sensors": [], "unavailable_locks": dead},
     )
     return True
+
+
+async def _arm_mode(
+    coordinator: Any,
+    mode: str,
+    code: str | None,
+    skip_delay: bool,
+    auto: bool = False,
+) -> bool:
+    """Shared arm path for the five modes (F-A1).
+
+    Per-mode rules are kept as they were: only away honours auto and the
+    fake presence block, home_alone skips the dead-lock check, and each mode
+    calls its own module entry point (vacation and home_alone use the generic
+    one with their mode name).
+    """
+    _LOGGER.info("Arming alarm (%s, skip_delay=%s, auto=%s)", mode, skip_delay, auto)
+    if mode == "away" and auto and coordinator.fake_presence:
+        _LOGGER.info("Auto arm blocked — Fake Presence active")
+        return False
+
+    sm = coordinator.state_machine
+    if mode == "away":
+        arm_state = sm.arm_away
+    elif mode == "home":
+        arm_state = sm.arm_home
+    elif mode == "night":
+        arm_state = sm.arm_night
+    elif mode == "vacation":
+        arm_state = sm.arm_vacation
+    else:
+        arm_state = sm.arm_home_alone
+
+    # Compute bypass list once so we can both pass it to the open-sensor
+    # check and store it for later attribute exposure.
+    all_sensors = [
+        s
+        for z in coordinator.zone_manager.zones.values()
+        if z.enabled and z.is_active_for_mode(mode)
+        for s in z.sensors
+    ]
+    bypassed = coordinator.zone_manager.get_auto_bypass_sensors(
+        all_sensors, arm_mode=mode
+    )
+
+    if mode != "home_alone" and await _refuse_arm_for_dead_locks(
+        coordinator, f"arm_{mode}"
+    ):
+        return False
+
+    if coordinator.zone_manager.check_for_open_sensors(
+        bypass_list=bypassed, arm_mode=mode
+    ):
+        open_list = coordinator.zone_manager.get_all_open_sensors()
+        _LOGGER.warning("Cannot arm %s — open sensors: %s", mode, open_list)
+        # v1.4.3: Fire failed_to_arm event so HA automations can react
+        coordinator.hass.bus.async_fire(
+            EVENT_ALARM_ARM_FAILED,
+            {
+                "command": f"arm_{mode}",
+                "open_sensors": open_list,
+                "bypassed_sensors": bypassed,
+            },
+        )
+        return False
+
+    success: bool = await arm_state(skip_delay)
+    if success:
+        coordinator._armed_by, coordinator._armed_by_id = await coordinator.identify(
+            code
+        )
+        # v1.4.3: Record the bypass list for attribute exposure
+        coordinator._bypassed_sensors = list(bypassed)
+        if mode == "away":
+            await coordinator._execute_modules_arm_away()
+        elif mode == "home":
+            await coordinator._execute_modules_arm_home()
+        elif mode == "night":
+            await coordinator._execute_modules_arm_night()
+        else:
+            # B-14: modules get the real mode (vacation, home_alone).
+            await coordinator._execute_modules_arm(mode)
+    else:
+        # v1.4.3: state machine refused (e.g. already armed)
+        coordinator.hass.bus.async_fire(
+            EVENT_ALARM_COMMAND_REJECTED,
+            {
+                "command": f"arm_{mode}",
+                "current_state": sm.current_state,
+            },
+        )
+    await coordinator.async_request_refresh()
+    return success
 
 
 class SecureMeCoordinator(DataUpdateCoordinator):
@@ -415,20 +508,6 @@ class SecureMeCoordinator(DataUpdateCoordinator):
         task = self.hass.async_create_task(coro)
         self._push_tasks.add(task)
         task.add_done_callback(self._push_tasks.discard)
-
-    async def _arm_by_state(self, state: str, skip_delay: bool = False) -> bool:
-        """Arm in the mode corresponding to an alarm state string."""
-        if state == STATE_ALARM_ARMED_AWAY:
-            return await self.async_arm_away(skip_delay=skip_delay)
-        if state == STATE_ALARM_ARMED_HOME:
-            return await self.async_arm_home(skip_delay=skip_delay)
-        if state == STATE_ALARM_ARMED_NIGHT:
-            return await self.async_arm_night(skip_delay=skip_delay)
-        if state == STATE_ALARM_ARMED_VACATION:
-            return await self.async_arm_vacation(skip_delay=skip_delay)
-        if state == STATE_ALARM_ARMED_HOME_ALONE:
-            return await self.async_arm_home_alone(skip_delay=skip_delay)
-        return False
 
     # ── arm_on_close callback (v1.2.0) ──────────────────────────────────────
 
@@ -924,250 +1003,31 @@ class SecureMeCoordinator(DataUpdateCoordinator):
 
         auto=True respects fake_presence block.
         """
-        _LOGGER.info("Arming alarm (away, skip_delay=%s, auto=%s)", skip_delay, auto)
-        if auto and self.fake_presence:
-            _LOGGER.info("Auto arm blocked — Fake Presence active")
-            return False
-
-        # Compute bypass list once so we can both pass it to the open-sensor
-        # check and store it for later attribute exposure.
-        all_sensors = [
-            s
-            for z in self.zone_manager.zones.values()
-            if z.enabled and z.is_active_for_mode("away")
-            for s in z.sensors
-        ]
-        bypassed = self.zone_manager.get_auto_bypass_sensors(
-            all_sensors, arm_mode="away"
-        )
-
-        if await _refuse_arm_for_dead_locks(self, "arm_away"):
-            return False
-
-        if self.zone_manager.check_for_open_sensors(
-            bypass_list=bypassed, arm_mode="away"
-        ):
-            open_list = self.zone_manager.get_all_open_sensors()
-            _LOGGER.warning("Cannot arm — open sensors: %s", open_list)
-            # v1.4.3: Fire failed_to_arm event so HA automations can react
-            self.hass.bus.async_fire(
-                EVENT_ALARM_ARM_FAILED,
-                {
-                    "command": "arm_away",
-                    "open_sensors": open_list,
-                    "bypassed_sensors": bypassed,
-                },
-            )
-            return False
-
-        success = await self.state_machine.arm_away(skip_delay)
-        if success:
-            self._armed_by, self._armed_by_id = await self.identify(code)
-            # v1.4.3: Record the bypass list for attribute exposure
-            self._bypassed_sensors = list(bypassed)
-            await self._execute_modules_arm_away()
-        else:
-            # v1.4.3: state machine refused (e.g. already armed)
-            self.hass.bus.async_fire(
-                EVENT_ALARM_COMMAND_REJECTED,
-                {
-                    "command": "arm_away",
-                    "current_state": self.state_machine.current_state,
-                },
-            )
-        await self.async_request_refresh()
-        return success
+        return await _arm_mode(self, "away", code, skip_delay, auto)
 
     async def async_arm_home(
         self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in home mode."""
-        _LOGGER.info("Arming alarm (home, skip_delay=%s)", skip_delay)
-        all_sensors = [
-            s
-            for z in self.zone_manager.zones.values()
-            if z.enabled and z.is_active_for_mode("home")
-            for s in z.sensors
-        ]
-        bypassed = self.zone_manager.get_auto_bypass_sensors(
-            all_sensors, arm_mode="home"
-        )
-
-        if await _refuse_arm_for_dead_locks(self, "arm_home"):
-            return False
-
-        if self.zone_manager.check_for_open_sensors(
-            bypass_list=bypassed, arm_mode="home"
-        ):
-            open_list = self.zone_manager.get_all_open_sensors()
-            _LOGGER.warning("Cannot arm home — open sensors: %s", open_list)
-            self.hass.bus.async_fire(
-                EVENT_ALARM_ARM_FAILED,
-                {
-                    "command": "arm_home",
-                    "open_sensors": open_list,
-                    "bypassed_sensors": bypassed,
-                },
-            )
-            return False
-        success = await self.state_machine.arm_home(skip_delay)
-        if success:
-            self._armed_by, self._armed_by_id = await self.identify(code)
-            self._bypassed_sensors = list(bypassed)
-            await self._execute_modules_arm_home()
-        else:
-            self.hass.bus.async_fire(
-                EVENT_ALARM_COMMAND_REJECTED,
-                {
-                    "command": "arm_home",
-                    "current_state": self.state_machine.current_state,
-                },
-            )
-        await self.async_request_refresh()
-        return success
+        return await _arm_mode(self, "home", code, skip_delay)
 
     async def async_arm_night(
         self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in night mode."""
-        _LOGGER.info("Arming alarm (night, skip_delay=%s)", skip_delay)
-        all_sensors = [
-            s
-            for z in self.zone_manager.zones.values()
-            if z.enabled and z.is_active_for_mode("night")
-            for s in z.sensors
-        ]
-        bypassed = self.zone_manager.get_auto_bypass_sensors(
-            all_sensors, arm_mode="night"
-        )
-
-        if await _refuse_arm_for_dead_locks(self, "arm_night"):
-            return False
-
-        if self.zone_manager.check_for_open_sensors(
-            bypass_list=bypassed, arm_mode="night"
-        ):
-            open_list = self.zone_manager.get_all_open_sensors()
-            _LOGGER.warning("Cannot arm night — open sensors: %s", open_list)
-            self.hass.bus.async_fire(
-                EVENT_ALARM_ARM_FAILED,
-                {
-                    "command": "arm_night",
-                    "open_sensors": open_list,
-                    "bypassed_sensors": bypassed,
-                },
-            )
-            return False
-        success = await self.state_machine.arm_night(skip_delay)
-        if success:
-            self._armed_by, self._armed_by_id = await self.identify(code)
-            self._bypassed_sensors = list(bypassed)
-            await self._execute_modules_arm_night()
-        else:
-            self.hass.bus.async_fire(
-                EVENT_ALARM_COMMAND_REJECTED,
-                {
-                    "command": "arm_night",
-                    "current_state": self.state_machine.current_state,
-                },
-            )
-        await self.async_request_refresh()
-        return success
+        return await _arm_mode(self, "night", code, skip_delay)
 
     async def async_arm_vacation(
         self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in vacation mode."""
-        _LOGGER.info("Arming alarm (vacation, skip_delay=%s)", skip_delay)
-        all_sensors = [
-            s
-            for z in self.zone_manager.zones.values()
-            if z.enabled and z.is_active_for_mode("vacation")
-            for s in z.sensors
-        ]
-        bypassed = self.zone_manager.get_auto_bypass_sensors(
-            all_sensors, arm_mode="vacation"
-        )
-
-        if await _refuse_arm_for_dead_locks(self, "arm_vacation"):
-            return False
-
-        if self.zone_manager.check_for_open_sensors(
-            bypass_list=bypassed, arm_mode="vacation"
-        ):
-            open_list = self.zone_manager.get_all_open_sensors()
-            _LOGGER.warning("Cannot arm vacation — open sensors: %s", open_list)
-            self.hass.bus.async_fire(
-                EVENT_ALARM_ARM_FAILED,
-                {
-                    "command": "arm_vacation",
-                    "open_sensors": open_list,
-                    "bypassed_sensors": bypassed,
-                },
-            )
-            return False
-        success = await self.state_machine.arm_vacation(skip_delay)
-        if success:
-            self._armed_by, self._armed_by_id = await self.identify(code)
-            self._bypassed_sensors = list(bypassed)
-            # B-14: pass the real mode so mode-specific TTS messages fire.
-            await self._execute_modules_arm("vacation")
-        else:
-            self.hass.bus.async_fire(
-                EVENT_ALARM_COMMAND_REJECTED,
-                {
-                    "command": "arm_vacation",
-                    "current_state": self.state_machine.current_state,
-                },
-            )
-        await self.async_request_refresh()
-        return success
+        return await _arm_mode(self, "vacation", code, skip_delay)
 
     async def async_arm_home_alone(
         self, code: str | None = None, skip_delay: bool = False
     ) -> bool:
         """Arm in home alone mode (cameras on, motion visual-only, door sensors notify)."""
-        _LOGGER.info("Arming alarm (home_alone, skip_delay=%s)", skip_delay)
-        all_sensors = [
-            s
-            for z in self.zone_manager.zones.values()
-            if z.enabled and z.is_active_for_mode("home_alone")
-            for s in z.sensors
-        ]
-        bypassed = self.zone_manager.get_auto_bypass_sensors(
-            all_sensors, arm_mode="home_alone"
-        )
-
-        if self.zone_manager.check_for_open_sensors(
-            bypass_list=bypassed, arm_mode="home_alone"
-        ):
-            open_list = self.zone_manager.get_all_open_sensors()
-            _LOGGER.warning("Cannot arm home_alone — open sensors: %s", open_list)
-            self.hass.bus.async_fire(
-                EVENT_ALARM_ARM_FAILED,
-                {
-                    "command": "arm_home_alone",
-                    "open_sensors": open_list,
-                    "bypassed_sensors": bypassed,
-                },
-            )
-            return False
-        success = await self.state_machine.arm_home_alone(skip_delay)
-        if success:
-            self._armed_by, self._armed_by_id = await self.identify(code)
-            self._bypassed_sensors = list(bypassed)
-            # B-14: modules get the real mode. Cameras still activate on arm.
-            await self._execute_modules_arm("home_alone")
-        else:
-            self.hass.bus.async_fire(
-                EVENT_ALARM_COMMAND_REJECTED,
-                {
-                    "command": "arm_home_alone",
-                    "current_state": self.state_machine.current_state,
-                },
-            )
-        await self.async_request_refresh()
-        return success
+        return await _arm_mode(self, "home_alone", code, skip_delay)
 
     async def async_disarm(
         self, code: str | None = None, skip_code: bool = False

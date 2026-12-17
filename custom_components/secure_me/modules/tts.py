@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.3"
+# VERSION = "3.1.4"
 import asyncio
 import logging
 from typing import Any
@@ -19,17 +19,6 @@ DEFAULT_VOLUME = 0.5
 MSG_TYPE_TTS = "tts"
 MSG_TYPE_MEDIA = "media"
 
-VALID_TRIGGERS = {
-    "armed_away",
-    "armed_home",
-    "armed_night",
-    "armed_vacation",
-    "armed_home_alone",
-    "disarmed",
-    "triggered",
-    "arming",
-    "pending",
-}
 
 _LANG_MAP = {
     "da": "da-DK",

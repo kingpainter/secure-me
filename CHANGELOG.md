@@ -1,5 +1,21 @@
 # Secure Me - Changelog
 
+## [3.1.4] - 2026-12-17
+
+### Fixed
+- The floorplan tab tries again the next time it is opened if loading failed, instead of staying empty until a reload (F-22).
+- Sensor, module and zone toggles roll back when the save fails, so the switch shows the saved state (F-23).
+- A TTS volume of 0 is saved as 0, not changed to 50 (F-25).
+- In the notification dialog the last selected speaker cannot be unticked. An empty selection used to mean "all speakers" (F-26).
+- The lock search text stays in place when the list re-renders (F-27).
+
+### Changed
+- The five arm methods share one internal path. Behaviour per mode is unchanged: only away honours fake presence when auto, Home Alone skips the dead-lock check, and module calls are the same. Log lines now use the same format for all modes (F-A1).
+- Removed four unused names: `_arm_by_state`, `NOTIFY_ID_RECOVERY`, `ALL_ARM_MODES` and `VALID_TRIGGERS` (D-1 to D-4).
+
+### Tests
+- New `tests/test_arm_mode_matrix.py` (26 tests) describes the arm behaviour of all five modes. 940 tests pass in the local check; CI is authoritative.
+
 ## [3.1.3] - 2026-12-17
 
 ### Security
