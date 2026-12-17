@@ -728,10 +728,19 @@ class SecureMeStore:
                 return str(uid)
         return None
 
+    def user_exists(self, user_id: str) -> bool:
+        """Return True if a Secure Me user with this id is stored."""
+        return user_id in self._data.get("users", {})
+
     async def async_delete_user(self, user_id: str) -> bool:
-        """Delete a user."""
+        """Delete a user and every NFC tag registered to that user."""
         if user_id in self._data.get("users", {}):
             del self._data["users"][user_id]
+            nfc_tags = self._data.get("nfc_tags", {})
+            for tag_id in [
+                t for t, cfg in nfc_tags.items() if cfg.get("user_id") == user_id
+            ]:
+                del nfc_tags[tag_id]
             self._schedule_save()
             return True
         return False

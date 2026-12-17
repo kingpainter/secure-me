@@ -476,9 +476,22 @@ async def ws_delete_user(
     # Punkt 1.10, del 2: a user cannot delete the Secure Me account that is
     # linked to the Home Assistant account making the request.
     caller_id = getattr(connection.user, "id", None)
-    if caller_id and store.find_user_id_by_ha_user(caller_id) == msg["user_id"]:
+    caller_profile = store.find_user_id_by_ha_user(caller_id) if caller_id else None
+    if caller_profile is not None and caller_profile == msg["user_id"]:
         connection.send_error(
             msg["id"], "self_delete", "Du kan ikke slette din egen bruger"
+        )
+        return
+
+    # Punkt 1.10, option A: an admin profile can only be deleted by a caller
+    # that is linked to its own Secure Me profile. An unlinked caller cannot
+    # be told apart from the admin it would delete.
+    target = store.get_users().get(msg["user_id"], {})
+    if target.get("admin") and caller_profile is None:
+        connection.send_error(
+            msg["id"],
+            "unlinked_admin",
+            "Kun en admin med koblet Secure Me-bruger kan slette en admin",
         )
         return
 

@@ -4729,7 +4729,7 @@ class SecureMePanelCore extends HTMLElement {
         ? '<div style="text-align:center;color:var(--sm-text-tertiary);padding:16px;font-size:12px">Ingen højtalere tilføjet — valgfrit hvis du bruger en brugerdefineret TTS-tjeneste</div>'
         : selectedEntities.map(entityId => {
             const entity = availableMP.find(e => e.entity_id === entityId);
-            return `<span class="entity-chip">${entity?.name || entityId}<button data-action="remove-tts" data-entity="${entityId}">${icon('close')}</button></span>`;
+            return `<span class="entity-chip">${esc(entity?.name || entityId)}<button data-action="remove-tts" data-entity="${esc(entityId)}">${icon('close')}</button></span>`;
           }).join('');
       chipsEl.querySelectorAll('[data-action="remove-tts"]').forEach(b => {
         b.addEventListener('click', () => this._removeTTSEntity(b.dataset.entity));
@@ -5243,7 +5243,7 @@ class SecureMePanelCore extends HTMLElement {
         const currentVal = sel.value;
         sel.innerHTML = '<option value="">-- Vælg entitet --</option>' +
           filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === currentVal ? 'selected' : ''}>${esc(e.name)} (${e.entity_id})</option>`).join('') +
-          (!filtered.find(e => e.entity_id === currentVal) && currentVal ? `<option value="${currentVal}" selected>${currentVal}</option>` : '');
+          (!filtered.find(e => e.entity_id === currentVal) && currentVal ? `<option value="${esc(currentVal)}" selected>${esc(currentVal)}</option>` : '');
       });
     });
   }
@@ -5677,10 +5677,10 @@ class SecureMePanelCore extends HTMLElement {
           <div class="nfc-tag" style="padding:10px;display:flex;justify-content:space-between;align-items:center">
             <div>
               <div style="font-weight:500;color:var(--sm-text)">${esc(cfg.name || tagId)}</div>
-              <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono';margin-top:4px">${tagId}</div>
+              <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono';margin-top:4px">${esc(tagId)}</div>
               <div style="font-size:11px;color:var(--sm-accent);margin-top:2px">${cfg.action === 'disarm' ? 'Disarm' : 'Arm Away'}</div>
             </div>
-            <button class="sm-btn small danger" data-delete-nfc-tag="${tagId}" style="padding:6px 10px;font-size:12px">Slet</button>
+            <button class="sm-btn small danger" data-delete-nfc-tag="${esc(tagId)}" style="padding:6px 10px;font-size:12px">Slet</button>
           </div>
         `).join('');
         

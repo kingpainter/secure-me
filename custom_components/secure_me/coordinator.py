@@ -1517,6 +1517,12 @@ class SecureMeCoordinator(DataUpdateCoordinator):
             if not tag_config:
                 _LOGGER.warning("NFC tag scanned but not registered: %s", tag_id)
                 return
+            # A tag whose user was deleted must not arm or disarm the alarm.
+            if not self.store.user_exists(str(tag_config.get("user_id"))):
+                _LOGGER.warning(
+                    "NFC tag %s belongs to a deleted user and was ignored", tag_id
+                )
+                return
 
             action = tag_config.get("action")
             tag_name = tag_config.get("name", tag_id)
