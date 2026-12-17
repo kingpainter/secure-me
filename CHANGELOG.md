@@ -1,5 +1,13 @@
 # Secure Me - Changelog
 
+## [3.1.6] - 2026-12-18
+
+### Changed
+- The configuration panel is split into ES modules: styles, constants, and one mixin per tab area (F-A2). No intended behaviour change. Panel tabs and dialogs need a browser check.
+
+### Tests
+- Panel tests read every module that holds panel methods. The climate test reads the siren volume from the constants module.
+
 ## [3.1.5] - 2026-12-17
 
 ### Fixed

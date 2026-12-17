@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.5"
+# VERSION = "3.1.6"
 import logging
 from typing import Any, cast
 

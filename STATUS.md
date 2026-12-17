@@ -1,6 +1,6 @@
 # Secure Me — Development Status
 
-## Current version: 3.1.5 (2026-12-17)
+## Current version: 3.1.6 (2026-12-18)
 
 Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
 
@@ -226,9 +226,9 @@ Three independent engines extracted from monolithic coordinator:
 
 ---
 
-## Test Suite Status (v3.1.5)
+## Test Suite Status (v3.1.6)
 
-- 944 tests pass in the local 3.1.5 check (pytest, mypy strict, ruff). CI is authoritative
+- Local test count for 3.1.6 not run; CI is authoritative (pytest, mypy strict, ruff). CI is authoritative
 - GitHub Actions: HACS validation and Hassfest compliance (from earlier notes; not re-verified)
 - Zero linting violations (Ruff) from earlier notes; not re-verified in this pass
 
@@ -251,11 +251,11 @@ The per-category test table that used to be here was not based on a count and ha
 - Test suite, CI, linting and type-hint claims from earlier notes were not re-verified in this pass
 
 ### Documentation Status
-- README.md — updated to v3.1.5 (2026-12-17)
-- API.md — updated to v3.1.5 (2026-12-17): arm blocked by dead locks and door/window sensors, `unavailable_locks` added
-- ARCHITECTURE.md — updated to v3.1.5 (2026-12-17): admin alerts section added
-- STATUS.md — updated to v3.1.5 (2026-12-17)
-- CHANGELOG.md — 3.1.5 entry added (2026-12-17)
+- README.md — updated to v3.1.6 (2026-12-18)
+- API.md — updated to v3.1.6 (2026-12-18): arm blocked by dead locks and door/window sensors, `unavailable_locks` added
+- ARCHITECTURE.md — updated to v3.1.6 (2026-12-18): admin alerts section added
+- STATUS.md — updated to v3.1.6 (2026-12-18)
+- CHANGELOG.md — 3.1.6 entry added (2026-12-18)
 
 ### Next Steps (Optional)
 1. Update `quality_scale.yaml` (stale test counts, HA version, doc sizes). Two copies exist (root and `custom_components/secure_me/`); decide which is canonical
@@ -268,6 +268,7 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 3.1.6 | 2026-12-18 | Configuration panel split into ES modules (F-A2) |
 | 3.1.5 | 2026-12-17 | Tracked background tasks, siren shutdown warning, panel test error message |
 | 3.1.4 | 2026-12-17 | Panel rollbacks and fixes, shared arm path for the five modes, unused names removed |
 | 3.1.3 | 2026-12-17 | NFC tags removed with their user, admin deletion needs a linked caller, panel escaping |

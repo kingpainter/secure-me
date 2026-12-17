@@ -1,4 +1,4 @@
-# VERSION = "3.1.5"
+# VERSION = "3.1.6"
 """Panel registration for Secure Me.
 
 Follows the Energy Hub pattern:
@@ -31,7 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 # moved to 1.5.1 -- the two markers had drifted apart, meaning the panel's
 # cache-busting query param (?v=VERSION) was stale for a full release cycle.
 # Keeping both markers in sync going forward.
-VERSION = "3.1.5"
+VERSION = "3.1.6"
 PANEL_URL = f"/api/{DOMAIN}-panel"
 PANEL_NAME = "secure-me-panel"
 PANEL_FOLDER = "frontend"
@@ -57,6 +57,22 @@ SHARED_MODULE_URL = "/api/secure-me-panel-shared.js"
 SHARED_MODULE_FILENAME = "secure-me-panel-shared.js"
 FLOORPLAN_MODULE_URL = "/api/secure-me-panel-floorplan.js"
 FLOORPLAN_MODULE_FILENAME = "secure-me-panel-floorplan.js"
+
+# F-A2: ES modules that secure-me-panel.js imports (helpers and mixins).
+# Each is served under the URL its relative import specifier resolves to.
+PANEL_MODULE_FILES = (
+    ("/api/secure-me-panel-styles.js", "secure-me-panel-styles.js"),
+    ("/api/secure-me-panel-constants.js", "secure-me-panel-constants.js"),
+    ("/api/secure-me-panel-sensors.js", "secure-me-panel-sensors.js"),
+    ("/api/secure-me-panel-zones.js", "secure-me-panel-zones.js"),
+    ("/api/secure-me-panel-users.js", "secure-me-panel-users.js"),
+    ("/api/secure-me-panel-modules.js", "secure-me-panel-modules.js"),
+    ("/api/secure-me-panel-lights.js", "secure-me-panel-lights.js"),
+    ("/api/secure-me-panel-notifications.js", "secure-me-panel-notifications.js"),
+    ("/api/secure-me-panel-tts.js", "secure-me-panel-tts.js"),
+    ("/api/secure-me-panel-automations.js", "secure-me-panel-automations.js"),
+    ("/api/secure-me-panel-testing.js", "secure-me-panel-testing.js"),
+)
 
 
 async def async_register_panel(
@@ -128,6 +144,14 @@ async def async_register_panel(
                 "if secure-me-panel.js imports from it",
                 shared_module_file,
             )
+        for module_url, module_name in PANEL_MODULE_FILES:
+            module_file = os.path.join(panel_dir, module_name)
+            if os.path.isfile(module_file):
+                paths.append(StaticPathConfig(module_url, module_file, cache_headers=False))
+            else:
+                _LOGGER.warning(
+                    "Secure Me: panel module %s not found at %s", module_name, module_file
+                )
         if os.path.isfile(floorplan_module_file):
             paths.append(
                 StaticPathConfig(

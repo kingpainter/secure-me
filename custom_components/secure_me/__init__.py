@@ -1,4 +1,4 @@
-# VERSION = "3.1.5"
+# VERSION = "3.1.6"
 """The Secure Me integration."""
 
 from __future__ import annotations

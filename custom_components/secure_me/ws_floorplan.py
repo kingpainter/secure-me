@@ -1,6 +1,6 @@
 """WebSocket API — Floorplan commands for Secure Me."""
 
-# VERSION = "3.1.5"
+# VERSION = "3.1.6"
 from __future__ import annotations
 
 import base64

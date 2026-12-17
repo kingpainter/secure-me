@@ -28,7 +28,7 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.1.5"
+# VERSION = "3.1.6"
 from __future__ import annotations
 
 import logging

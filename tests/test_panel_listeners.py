@@ -18,6 +18,27 @@ _PANEL = (
     / "secure-me-panel.js"
 )
 
+_CONSTANTS = _PANEL.with_name("secure-me-panel-constants.js")
+_PANEL_FAMILY = (
+    "secure-me-panel.js",
+    "secure-me-panel-sensors.js",
+    "secure-me-panel-zones.js",
+    "secure-me-panel-users.js",
+    "secure-me-panel-modules.js",
+    "secure-me-panel-lights.js",
+    "secure-me-panel-notifications.js",
+    "secure-me-panel-tts.js",
+    "secure-me-panel-automations.js",
+    "secure-me-panel-testing.js",
+)
+
+
+def _panel_family_source() -> str:
+    """Source of every module that holds panel methods (F-A2)."""
+    return "\n".join(
+        (_PANEL.parent / name).read_text(encoding="utf-8") for name in _PANEL_FAMILY
+    )
+
 # Actions that only exist inside a dialog (rendered by a _render*Dialog method).
 _DIALOG_ONLY_ACTIONS = [
     "add-camera",
@@ -45,7 +66,7 @@ def _method_body(source: str, name: str) -> str:
 
 
 def test_dialog_only_actions_are_not_bound_in_tab_listeners() -> None:
-    body = _method_body(_PANEL.read_text(encoding="utf-8"), "_attachTabListeners")
+    body = _method_body(_panel_family_source(), "_attachTabListeners")
     for action in _DIALOG_ONLY_ACTIONS:
         assert f"'{action}'" not in body, action
 
@@ -83,7 +104,7 @@ def _const_block(source: str, name: str) -> str:
 
 
 def test_dialog_only_actions_are_bound_in_dialog_listeners() -> None:
-    source = _PANEL.read_text(encoding="utf-8")
+    source = _panel_family_source()
     body = _method_body(source, "_attachDialogListeners")
     for action in _OTHER_DIALOG_ACTIONS:
         assert f"'{action}'" in body, action
@@ -94,16 +115,16 @@ def test_dialog_only_actions_are_bound_in_dialog_listeners() -> None:
     wiring = source[start : source.index("\n  }\n", start)]
     for field in ("addAction", "removeAction", "saveAction"):
         assert f"spec.{field}" in wiring, field
-    specs = _const_block(source, "MODULE_LIST_SPECS")
+    specs = _const_block(_CONSTANTS.read_text(encoding="utf-8"), "MODULE_LIST_SPECS")
     for action in _LIST_MODULE_DIALOG_ACTIONS:
         assert f'"{action}"' in specs, action
 
 
 def test_fan_level_open_buttons_stay_in_tab_listeners() -> None:
-    source = _PANEL.read_text(encoding="utf-8")
+    source = _panel_family_source()
     body = _method_body(source, "_attachTabListeners")
     assert "spec.openAction" in body
-    specs = _const_block(source, "MODULE_LIST_SPECS")
+    specs = _const_block(_CONSTANTS.read_text(encoding="utf-8"), "MODULE_LIST_SPECS")
     for action in _LIST_MODULE_OPEN_ACTIONS:
         assert f'"{action}"' in specs, action
 
@@ -130,13 +151,13 @@ def _async_method_body(source: str, name: str) -> str:
 
 
 def test_dialog_saves_use_with_saving() -> None:
-    source = _PANEL.read_text(encoding="utf-8")
+    source = _panel_family_source()
     for name in _DIALOG_SAVE_METHODS:
         assert "_withSaving(" in _async_method_body(source, name), name
 
 
 def test_schedule_save_has_no_manual_double_submit_guard() -> None:
-    source = _PANEL.read_text(encoding="utf-8")
+    source = _panel_family_source()
     assert "if (this._schedSaving) return;" not in source
 
 
@@ -152,7 +173,7 @@ _ROADMAP_MARKERS = [
 
 
 def test_no_roadmap_content_in_production_panel() -> None:
-    source = _PANEL.read_text(encoding="utf-8")
+    source = _panel_family_source()
     for marker in _ROADMAP_MARKERS:
         assert marker not in source, marker
 
@@ -162,7 +183,7 @@ _PANEL_ENGLISH_UI = ['placeholder="Search', 'addLabel: "Add ', "Allow Open:"]
 
 
 def test_no_english_ui_text_in_production_panel() -> None:
-    source = _PANEL.read_text(encoding="utf-8")
+    source = _panel_family_source()
     for marker in _PANEL_ENGLISH_UI:
         assert marker not in source, marker
 

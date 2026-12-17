@@ -2,14 +2,14 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![HA Version](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-blue)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-3.1.5-green)](https://github.com/kingpainter/secure-me/releases)
+[![Version](https://img.shields.io/badge/version-3.1.6-green)](https://github.com/kingpainter/secure-me/releases)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-400%2B-brightgreen)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-blue)](https://www.python.org/)
 
 A comprehensive alarm system integration for Home Assistant with multi-zone support, 6 smart modules, NFC tag authentication, an interactive floorplan, advanced automation engine, and a modern configuration panel.
 
-**Version 3.1.5** is the current release. Version 3.0.0 has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
+**Version 3.1.6** is the current release. Version 3.0.0 has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
 
 ---
 
@@ -429,6 +429,7 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 Key versions:
+- **v3.1.6** (2026-12-18): Configuration panel split into ES modules (F-A2). No intended behaviour change.
 - **v3.1.5** (2026-12-17): Background tasks from presence events are tracked and cancelled on stop. The siren logs a failed stop of its ringtone on shutdown. A failed panel test run shows an error message.
 - **v3.1.4** (2026-12-17): Floorplan retries after a failed load. Toggles roll back when a save fails. Volume 0 is kept. The last notification speaker cannot be unticked. Lock search text survives re-render. The five arm modes share one internal path, with no change in behaviour.
 - **v3.1.3** (2026-12-17): NFC tags are removed with their user, and tags of deleted users are ignored. An admin profile can only be deleted by a linked admin. Panel values are escaped in HTML. The minimum-code message says digits.
@@ -450,7 +451,7 @@ Key versions:
 MIT License — see [LICENSE](LICENSE) for details.
 
 **Developer:** KingPainter
-**Version:** 3.1.5
+**Version:** 3.1.6
 **Repository:** [github.com/kingpainter/secure-me](https://github.com/kingpainter/secure-me)
 **Python:** 3.13+
 **Tests:** 41 test files (CI is authoritative for count and coverage)

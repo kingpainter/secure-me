@@ -59,7 +59,23 @@ def test_siren_default_volume_is_100_everywhere() -> None:
 
 
 def test_panel_siren_default_volume_is_100() -> None:
-    panel = _read("frontend/secure-me-panel.js")
+    # F-A2: the module specs moved to secure-me-panel-constants.js, so read the whole panel family.
+    panel = "\n".join(
+        _read(f"frontend/{name}")
+        for name in (
+            "secure-me-panel.js",
+            "secure-me-panel-constants.js",
+            "secure-me-panel-sensors.js",
+            "secure-me-panel-zones.js",
+            "secure-me-panel-users.js",
+            "secure-me-panel-modules.js",
+            "secure-me-panel-lights.js",
+            "secure-me-panel-notifications.js",
+            "secure-me-panel-tts.js",
+            "secure-me-panel-automations.js",
+            "secure-me-panel-testing.js",
+        )
+    )
     assert "duration: 300, volume: 100 })" in panel
 
 
