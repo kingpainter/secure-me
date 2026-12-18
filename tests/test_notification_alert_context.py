@@ -23,6 +23,7 @@ def _store(zones: dict[str, dict[str, str]]) -> MagicMock:
     store.get_notifications.return_value = {}
     store.get_users.return_value = {}
     store.get_zones.return_value = zones
+    store.area_for_entity.return_value = "Stue"
     return store
 
 
@@ -61,7 +62,8 @@ async def test_smoke_message_names_zone_and_time(fallback) -> None:
         await NotificationDispatcher(MagicMock())._fire_smoke_alert("Kitchen", SMOKE_ID)
     msg = _message(fallback)
     assert re.search(
-        r"^FIRE ALERT: Smoke detected by Kitchen in Køkken at \d\d:\d\d\. ", msg
+        r"^FIRE ALERT: Smoke detected by Kitchen in Stue, zone Køkken at \d\d:\d\d\. ",
+        msg,
     )
 
 
@@ -72,7 +74,9 @@ async def test_water_message_names_zone_and_time(fallback) -> None:
             "Cellar", WATER_ID
         )
     msg = _message(fallback)
-    assert re.search(r"^WATER LEAK detected by Cellar in Køkken at \d\d:\d\d\. ", msg)
+    assert re.search(
+        r"^WATER LEAK detected by Cellar in Stue, zone Køkken at \d\d:\d\d\. ", msg
+    )
 
 
 @pytest.mark.asyncio
@@ -84,11 +88,11 @@ async def test_zone_without_name_uses_zone_id(fallback) -> None:
         await NotificationDispatcher(MagicMock())._fire_moisture_alert(
             "Cellar", WATER_ID
         )
-    assert " in cellar at " in _message(fallback)
+    assert ", zone cellar at " in _message(fallback)
 
 
 @pytest.mark.asyncio
 async def test_sensor_outside_any_zone_says_unknown_zone(fallback) -> None:
     with patch.object(nd, "_get_coordinator", return_value=_coordinator(None)):
         await NotificationDispatcher(MagicMock())._fire_smoke_alert("Garage", SMOKE_ID)
-    assert " in unknown zone at " in _message(fallback)
+    assert ", zone unknown zone at " in _message(fallback)

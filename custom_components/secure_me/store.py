@@ -353,6 +353,10 @@ class SecureMeStore:
         """Get all configured sensors."""
         return cast(dict[str, Any], self._data.get("sensors", {}))
 
+    def area_for_entity(self, entity_id: str) -> str:
+        """Public: HA area name for an entity, or 'Andet' if none."""
+        return self._get_area_name(entity_id)
+
     def _get_area_name(self, entity_id: str) -> str:
         """Return the HA area/room name for an entity, or 'Andet' if none assigned.
 

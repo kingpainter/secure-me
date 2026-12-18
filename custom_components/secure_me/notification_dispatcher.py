@@ -97,22 +97,41 @@ def _is_tts_quiet_now(user: dict[str, Any]) -> bool:
     return bool(now_hour >= start or now_hour < end)
 
 
+def _cooldown_seconds(store: Any, trigger: str) -> int:
+    """Cooldown for a trigger: cooldown_seconds on its notification, else the default.
+
+    Invalid values fall back to the default. Valid values are limited to 0-3600.
+    """
+    if store:
+        for notif in store.get_notifications().values():
+            if notif.get("trigger") != trigger or "cooldown_seconds" not in notif:
+                continue
+            try:
+                value = int(notif["cooldown_seconds"])
+            except (TypeError, ValueError):
+                return ALERT_REPEAT_COOLDOWN_SECONDS
+            return min(max(value, 0), 3600)
+    return ALERT_REPEAT_COOLDOWN_SECONDS
+
+
 def _alert_context(
     hass: HomeAssistant, sensor_name: str, entity_id: str
 ) -> dict[str, str]:
-    """Context for smoke and water alerts: sensor, zone name and local time."""
+    """Context for smoke and water alerts: sensor, area, zone name and local time."""
     from homeassistant.util import dt as dt_util
 
+    store = _get_store(hass)
     zone_label = "unknown zone"
     coord = _get_coordinator(hass)
     zone = coord.zone_manager.get_zone_by_sensor(entity_id) if coord else None
     if zone is not None:
-        store = _get_store(hass)
         zone_cfg = store.get_zones().get(zone.zone_id, {}) if store else {}
         zone_label = str(zone_cfg.get("name") or zone.zone_id)
+    area = store.area_for_entity(entity_id) if store else "Andet"
     return {
         "sensor": sensor_name,
         "entity_id": entity_id,
+        "area": str(area),
         "zone": zone_label,
         "time": dt_util.now().strftime("%H:%M"),
     }
@@ -631,12 +650,12 @@ class NotificationDispatcher:
 
     # ── Alarm handlers ──────────────────────────────────────────────────────
 
-    def _is_repeat_alert(self, kind: str, entity_id: str) -> bool:
+    def _is_repeat_alert(self, kind: str, entity_id: str, cooldown: int) -> bool:
         """Return True if this sensor already alerted within the cooldown."""
         key = f"{kind}:{entity_id}"
         now = time.monotonic()
         last = self._last_alert_at.get(key)
-        if last is not None and now - last < ALERT_REPEAT_COOLDOWN_SECONDS:
+        if last is not None and now - last < cooldown:
             return True
         self._last_alert_at[key] = now
         return False
@@ -760,17 +779,17 @@ class NotificationDispatcher:
     async def _fire_smoke_alert(self, sensor_name: str, entity_id: str) -> None:
         """Always-on critical alert — ignores notification toggle."""
         await _sound_siren_for_smoke(self.hass)
-        if self._is_repeat_alert("smoke", entity_id):
+        store = _get_store(self.hass)
+        if self._is_repeat_alert("smoke", entity_id, _cooldown_seconds(store, "smoke")):
             _LOGGER.warning(
                 "Secure Me FIRE ALERT repeated from %s within cooldown, push and TTS skipped",
                 entity_id,
             )
             return
-        store = _get_store(self.hass)
         title = f"FIRE ALERT: {sensor_name}"
         context = _alert_context(self.hass, sensor_name, entity_id)
         default_message = _build_message(
-            "FIRE ALERT: Smoke detected by {sensor} in {zone} at {time}. Evacuate immediately!",
+            "FIRE ALERT: Smoke detected by {sensor} in {area}, zone {zone} at {time}. Evacuate immediately!",
             context,
         )
 
@@ -822,17 +841,19 @@ class NotificationDispatcher:
 
     async def _fire_moisture_alert(self, sensor_name: str, entity_id: str) -> None:
         """Always-on critical alert — ignores notification toggle."""
-        if self._is_repeat_alert("water_leak", entity_id):
+        store = _get_store(self.hass)
+        if self._is_repeat_alert(
+            "water_leak", entity_id, _cooldown_seconds(store, "water_leak")
+        ):
             _LOGGER.warning(
                 "Secure Me WATER LEAK repeated from %s within cooldown, push and TTS skipped",
                 entity_id,
             )
             return
-        store = _get_store(self.hass)
         title = f"WATER LEAK: {sensor_name}"
         context = _alert_context(self.hass, sensor_name, entity_id)
         default_message = _build_message(
-            "WATER LEAK detected by {sensor} in {zone} at {time}. Shut off water supply immediately!",
+            "WATER LEAK detected by {sensor} in {area}, zone {zone} at {time}. Shut off water supply immediately!",
             context,
         )
 
