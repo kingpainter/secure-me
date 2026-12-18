@@ -1,5 +1,16 @@
 # Secure Me - Changelog
 
+## [3.1.8] - 2026-12-18
+
+### Changed
+- Smoke and water leak alerts name the zone and the local time, both in the default message and in custom messages through `{zone}` and `{time}`. A sensor outside any zone shows "unknown zone".
+
+### Fixed
+- One user's failing notification no longer stops the others. A bad quiet-hours setting, a notify service that is not set, or a failing speaker is logged with the user's name, and the next users still get the alert.
+
+### Tests
+- New tests: `test_notification_alert_context.py` (4) and `test_notification_delivery_isolation.py` (3). CI is authoritative.
+
 ## [3.1.7] - 2026-12-18
 
 ### Changed

@@ -1,6 +1,6 @@
 """WebSocket API — Arm, Disarm and Special Feature commands for Secure Me."""
 
-# VERSION = "3.1.7"
+# VERSION = "3.1.8"
 from __future__ import annotations
 
 import logging

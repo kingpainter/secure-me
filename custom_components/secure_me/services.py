@@ -1,5 +1,5 @@
 """Home Assistant services for Secure Me.
-# VERSION = "3.1.7"
+# VERSION = "3.1.8"
 
 Registers the secure_me.* services documented in services.yaml, wiring each
 one to the same coordinator methods used by the alarm_control_panel entity

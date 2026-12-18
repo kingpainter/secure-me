@@ -1,6 +1,6 @@
 """Typed per-entry runtime data for Secure Me config entries."""
 
-# VERSION = "3.1.7"
+# VERSION = "3.1.8"
 from __future__ import annotations
 
 from collections.abc import Callable

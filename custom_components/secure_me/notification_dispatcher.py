@@ -28,7 +28,7 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.1.7"
+# VERSION = "3.1.8"
 from __future__ import annotations
 
 import logging
@@ -147,6 +147,9 @@ async def _send_push(
     actions: list[Any] | None = None,
 ) -> None:
     """Send a push notification via a notify service."""
+    if not isinstance(service, str):
+        _LOGGER.error("Invalid notify service %r for '%s'", service, title)
+        return
     try:
         svc_domain, svc_name = service.split(".", 1)
     except ValueError:
@@ -182,21 +185,26 @@ async def _send_tts_to_user(
 
     speaker_ids: optional list of entity_ids to target. None = all speakers.
     """
-    if not critical and _is_tts_quiet_now(user):
-        _LOGGER.debug(
-            "TTS suppressed for user '%s' — quiet hours active", user.get("name", "?")
-        )
-        return
-    tts = _get_tts_module(hass)
-    if tts is None:
-        _LOGGER.debug("TTS channel requested but TTS module not enabled")
-        return
+    # Everything below sits inside the try, so one user's bad settings or
+    # a failing speaker cannot stop the loop that sends to the other users.
     try:
+        if not critical and _is_tts_quiet_now(user):
+            _LOGGER.debug(
+                "TTS suppressed for user '%s' — quiet hours active",
+                user.get("name", "?"),
+            )
+            return
+        tts = _get_tts_module(hass)
+        if tts is None:
+            _LOGGER.debug("TTS channel requested but TTS module not enabled")
+            return
         await tts.announce_system(
             message, urgent=urgent, speaker_ids=speaker_ids or None
         )
     except Exception as err:
-        _LOGGER.error("TTS system announcement failed: %s", err)
+        _LOGGER.error(
+            "TTS announcement failed for user '%s': %s", user.get("name", "?"), err
+        )
 
 
 async def _dispatch_to_user(
