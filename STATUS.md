@@ -1,6 +1,6 @@
 # Secure Me — Development Status
 
-## Current version: 3.2.0 (2026-12-18)
+## Current version: 3.2.1 (2026-12-18)
 
 Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
 
@@ -268,6 +268,7 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 3.2.1 | 2026-12-18 | Special tab grouped, tooltips |
 | 3.2.0 | 2026-12-18 | Smoke acknowledge button, repeat TTS and escalation, low-battery digest skips away users |
 | 3.1.9 | 2026-12-18 | Notification log, cooldown per notification, daily low-battery digest, TTS fallback, admin reports |
 | 3.1.8 | 2026-12-18 | Alerts name zone and time; one user's failure does not stop others |

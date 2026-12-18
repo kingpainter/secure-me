@@ -1,5 +1,10 @@
 # Secure Me - Changelog
 
+## [3.2.1] - 2026-12-18
+
+### Changed
+- Special tab: auto-actions are grouped under "Når alle er væk", "Ankomst og trackere" and "Besked og kontrol". Each setting has a tooltip. No change to saved settings or behaviour.
+
 ## [3.2.0] - 2026-12-18
 
 ### Added
