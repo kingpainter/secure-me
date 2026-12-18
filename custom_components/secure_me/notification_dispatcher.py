@@ -97,6 +97,27 @@ def _is_tts_quiet_now(user: dict[str, Any]) -> bool:
     return bool(now_hour >= start or now_hour < end)
 
 
+def _alert_context(
+    hass: HomeAssistant, sensor_name: str, entity_id: str
+) -> dict[str, str]:
+    """Context for smoke and water alerts: sensor, zone name and local time."""
+    from homeassistant.util import dt as dt_util
+
+    zone_label = "unknown zone"
+    coord = _get_coordinator(hass)
+    zone = coord.zone_manager.get_zone_by_sensor(entity_id) if coord else None
+    if zone is not None:
+        store = _get_store(hass)
+        zone_cfg = store.get_zones().get(zone.zone_id, {}) if store else {}
+        zone_label = str(zone_cfg.get("name") or zone.zone_id)
+    return {
+        "sensor": sensor_name,
+        "entity_id": entity_id,
+        "zone": zone_label,
+        "time": dt_util.now().strftime("%H:%M"),
+    }
+
+
 def _build_message(template: str, context: dict[str, str]) -> str:
     for key, value in context.items():
         template = template.replace(f"{{{key}}}", value)
@@ -739,10 +760,11 @@ class NotificationDispatcher:
             return
         store = _get_store(self.hass)
         title = f"FIRE ALERT: {sensor_name}"
-        default_message = (
-            f"FIRE ALERT: Smoke detected by {sensor_name}. Evacuate immediately!"
+        context = _alert_context(self.hass, sensor_name, entity_id)
+        default_message = _build_message(
+            "FIRE ALERT: Smoke detected by {sensor} in {zone} at {time}. Evacuate immediately!",
+            context,
         )
-        context = {"sensor": sensor_name, "entity_id": entity_id}
 
         _LOGGER.critical("Secure Me FIRE ALERT: %s (%s)", sensor_name, entity_id)
 
@@ -800,10 +822,11 @@ class NotificationDispatcher:
             return
         store = _get_store(self.hass)
         title = f"WATER LEAK: {sensor_name}"
-        default_message = (
-            f"WATER LEAK detected by {sensor_name}. Shut off water supply immediately!"
+        context = _alert_context(self.hass, sensor_name, entity_id)
+        default_message = _build_message(
+            "WATER LEAK detected by {sensor} in {zone} at {time}. Shut off water supply immediately!",
+            context,
         )
-        context = {"sensor": sensor_name, "entity_id": entity_id}
 
         _LOGGER.critical("Secure Me WATER LEAK: %s (%s)", sensor_name, entity_id)
 
