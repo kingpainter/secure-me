@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.6"
+# VERSION = "3.1.7"
 import asyncio
 import logging
 from collections.abc import Callable

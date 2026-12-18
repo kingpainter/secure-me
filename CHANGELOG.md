@@ -1,5 +1,13 @@
 # Secure Me - Changelog
 
+## [3.1.7] - 2026-12-18
+
+### Changed
+- A repeat smoke or water leak alert from the same sensor within 120 seconds does not send push or TTS again. The smoke siren still sounds on every alert.
+
+### Tests
+- New tests: `test_notification_alert_cooldown.py` (5). CI is authoritative.
+
 ## [3.1.6] - 2026-12-18
 
 ### Changed

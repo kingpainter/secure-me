@@ -28,7 +28,7 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.1.6"
+# VERSION = "3.1.7"
 from __future__ import annotations
 
 import logging
@@ -59,6 +59,10 @@ NOTIF_BATTERY_THRESHOLD = 15
 
 CHANNEL_PUSH = "push"
 CHANNEL_TTS = "tts"
+
+# A repeat smoke or water alert from the same sensor within this many seconds
+# does not send push or TTS again. The siren for smoke is not affected.
+ALERT_REPEAT_COOLDOWN_SECONDS = 120
 
 
 def _get_store(hass: HomeAssistant) -> Any:
@@ -528,6 +532,7 @@ class NotificationDispatcher:
         self._unsubs: list[Any] = []
         self._smoke_sensors: set[str] = set()
         self._moisture_sensors: set[str] = set()
+        self._last_alert_at: dict[str, float] = {}
 
     @callback
     def async_setup(self) -> None:
@@ -596,6 +601,16 @@ class NotificationDispatcher:
         self._unsubs.clear()
 
     # ── Alarm handlers ──────────────────────────────────────────────────────
+
+    def _is_repeat_alert(self, kind: str, entity_id: str) -> bool:
+        """Return True if this sensor already alerted within the cooldown."""
+        key = f"{kind}:{entity_id}"
+        now = time.monotonic()
+        last = self._last_alert_at.get(key)
+        if last is not None and now - last < ALERT_REPEAT_COOLDOWN_SECONDS:
+            return True
+        self._last_alert_at[key] = now
+        return False
 
     async def _on_triggered(self, event: Event) -> None:
         triggered_by = event.data.get("triggered_by") or "unknown"
@@ -716,6 +731,12 @@ class NotificationDispatcher:
     async def _fire_smoke_alert(self, sensor_name: str, entity_id: str) -> None:
         """Always-on critical alert — ignores notification toggle."""
         await _sound_siren_for_smoke(self.hass)
+        if self._is_repeat_alert("smoke", entity_id):
+            _LOGGER.warning(
+                "Secure Me FIRE ALERT repeated from %s within cooldown, push and TTS skipped",
+                entity_id,
+            )
+            return
         store = _get_store(self.hass)
         title = f"FIRE ALERT: {sensor_name}"
         default_message = (
@@ -771,6 +792,12 @@ class NotificationDispatcher:
 
     async def _fire_moisture_alert(self, sensor_name: str, entity_id: str) -> None:
         """Always-on critical alert — ignores notification toggle."""
+        if self._is_repeat_alert("water_leak", entity_id):
+            _LOGGER.warning(
+                "Secure Me WATER LEAK repeated from %s within cooldown, push and TTS skipped",
+                entity_id,
+            )
+            return
         store = _get_store(self.hass)
         title = f"WATER LEAK: {sensor_name}"
         default_message = (

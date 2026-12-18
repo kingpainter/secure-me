@@ -1,4 +1,4 @@
-# VERSION = "3.1.6"
+# VERSION = "3.1.7"
 """Failed-code rate limiter for Secure Me.
 
 Pure Python with no Home Assistant imports, so it can be tested offline.

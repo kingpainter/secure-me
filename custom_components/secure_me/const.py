@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-# VERSION = "3.1.6"
+# VERSION = "3.1.7"
 from homeassistant.const import Platform
 
 # Integration domain
 DOMAIN = "secure_me"
 
 # Version and device info
-VERSION = "3.1.6"
+VERSION = "3.1.7"
 
 # -- Error handling ----------------------------------------------------------
 DEFAULT_RETRY_MAX = 3

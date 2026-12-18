@@ -1,6 +1,6 @@
 # Secure Me — Alarm Control API Contract
 
-> **Version:** 3.1.6
+> **Version:** 3.1.7
 > **Formål:** Formel, versioneret beskrivelse af hvordan eksterne forbrugere
 > (Lovelace-kort, automations, scripts) skal styre og aflæse Secure Me's
 > alarm-entitet. Opdateret i v3.1.2: arm blokeres når en lås, en dør- eller en vinduessensor er utilgængelig (se `secure_me_arm_failed`). Opdateret i v2.5.1: `force` er fjernet fra arm-services, og arm kræver altid en gyldig kode. NFC-tags kræver PIN som standard.
@@ -293,6 +293,7 @@ blev introduceret.
 
 | Version | Dato | Vigtigste ændringer |
 |---------|------|---------------------|
+| 3.1.7 | 2026-12-18 | Ingen API-ændringer. Gentagne røg- og vandalarmer fra samme sensor sender ikke push eller TTS igen inden for 120 sekunder. |
 | 3.1.6 | 2026-12-18 | Ingen API-ændringer. Panelet er opdelt i ES-moduler. |
 | 3.1.5 | 2026-12-17 | Ingen API-ændringer. Interne ændringer i baggrundsopgaver og siren.
 | 3.1.4 | 2026-12-17 | Ingen API-ændringer. Interne ændringer i arm-flowet og panelet. |

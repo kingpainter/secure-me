@@ -21,7 +21,7 @@ State is kept in memory. A Home Assistant restart starts the counters again.
 
 from __future__ import annotations
 
-# VERSION = "3.1.6"
+# VERSION = "3.1.7"
 import asyncio
 import logging
 import time

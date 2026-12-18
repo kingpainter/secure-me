@@ -1,6 +1,6 @@
 # Secure Me — Development Status
 
-## Current version: 3.1.6 (2026-12-18)
+## Current version: 3.1.7 (2026-12-18)
 
 Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
 
@@ -268,6 +268,7 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 3.1.7 | 2026-12-18 | Repeat smoke and water alerts within 120 s skip push and TTS |
 | 3.1.6 | 2026-12-18 | Configuration panel split into ES modules (F-A2) |
 | 3.1.5 | 2026-12-17 | Tracked background tasks, siren shutdown warning, panel test error message |
 | 3.1.4 | 2026-12-17 | Panel rollbacks and fixes, shared arm path for the five modes, unused names removed |
