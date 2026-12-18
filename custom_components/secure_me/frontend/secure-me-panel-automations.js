@@ -175,16 +175,19 @@ export const AutomationsMixin = (base) => class extends base {
     const aaStaleTimeout = aa.stale_tracker_timeout !== undefined ? aa.stale_tracker_timeout : 1800;
 
     const delayLabel = (s) => s >= 60 ? `${Math.round(s/60)} min` : `${s}s`;
+    const groupLabel = (text) => `
+      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--sm-text-tertiary);margin:4px 2px 8px">${text}</div>`;
+    const tip = (text) => `title="${esc(text)}"`;
 
     return `
       <div class="section-header">
         <h2>Specialfunktioner</h2>
-        <p>Tilstedeværelsesbaseret automatisering og Fake Presence-konfiguration.</p>
+        <p>Tilstedeværelsesbaseret automatisering og Fake Presence. Hold musen over en indstilling for at se, hvad den gør.</p>
       </div>
 
       <!-- AUTO ACTIONS -->
       <div class="sm-card" style="padding:20px;margin-bottom:16px">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px" ${tip("Handlinger der kører automatisk, når alle personer har forladt hjemmet.")}>
           <div style="width:38px;height:38px;border-radius:10px;background:var(--sm-accent-dim);
                       display:flex;align-items:center;justify-content:center;flex-shrink:0">
             ${icon("shield")}
@@ -197,71 +200,75 @@ export const AutomationsMixin = (base) => class extends base {
           </div>
         </div>
 
+        ${groupLabel("Når alle er væk")}
+
         <!-- LOCKS -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
+        <div ${tip("Låser alle døre, når den sidste person er væk, efter forsinkelsen. Slå fra, hvis døre ikke skal låses automatisk.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${aaLockEnabled ? '12px' : '0'}">
             <div style="display:flex;align-items:center;gap:8px">
               ${icon("lock")}
               <span style="font-size:13px;font-weight:600">Lås døre</span>
             </div>
-            <button class="sm-toggle ${aaLockEnabled ? 'on' : ''}" data-aa-toggle="auto_lock_enabled">
+            <button class="sm-toggle ${aaLockEnabled ? 'on' : ''}" data-aa-toggle="auto_lock_enabled" ${tip("Slå automatisk låsning til eller fra")}>
               <div class="dot"></div>
             </button>
           </div>
           ${aaLockEnabled ? `
             <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap">Forsinkelse: ${delayLabel(aaLockDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til dørene låses")}>Forsinkelse: ${delayLabel(aaLockDelay)}</label>
               <input type="range" min="0" max="900" step="30" value="${aaLockDelay}"
-                     data-aa-range="auto_lock_delay"
+                     data-aa-range="auto_lock_delay" ${tip("Ventetid fra den sidste person forlader hjemmet, til dørene låses")}
                      style="flex:1;accent-color:var(--sm-accent)">
             </div>
           ` : ''}
         </div>
 
         <!-- ALARM -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
+        <div ${tip("Tilkobler alarmen i Borte-tilstand, når den sidste person er væk, efter forsinkelsen.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${aaAlarmEnabled ? '12px' : '0'}">
             <div style="display:flex;align-items:center;gap:8px">
               ${icon("shield")}
               <span style="font-size:13px;font-weight:600">Tilkobl alarm (Borte)</span>
             </div>
-            <button class="sm-toggle ${aaAlarmEnabled ? 'on' : ''}" data-aa-toggle="auto_alarm_enabled">
+            <button class="sm-toggle ${aaAlarmEnabled ? 'on' : ''}" data-aa-toggle="auto_alarm_enabled" ${tip("Slå automatisk tilkobling af alarmen til eller fra")}>
               <div class="dot"></div>
             </button>
           </div>
           ${aaAlarmEnabled ? `
             <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap">Forsinkelse: ${delayLabel(aaAlarmDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til alarmen tilkobles")}>Forsinkelse: ${delayLabel(aaAlarmDelay)}</label>
               <input type="range" min="0" max="1800" step="30" value="${aaAlarmDelay}"
-                     data-aa-range="auto_alarm_delay"
+                     data-aa-range="auto_alarm_delay" ${tip("Ventetid fra den sidste person forlader hjemmet, til alarmen tilkobles")}
                      style="flex:1;accent-color:var(--sm-accent)">
             </div>
           ` : ''}
         </div>
 
         <!-- CAMERAS -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
+        <div ${tip("Aktiverer kameraerne, når den sidste person er væk, efter forsinkelsen.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${aaCamEnabled ? '12px' : '0'}">
             <div style="display:flex;align-items:center;gap:8px">
               ${icon("camera")}
               <span style="font-size:13px;font-weight:600">Aktivér kameraer</span>
             </div>
-            <button class="sm-toggle ${aaCamEnabled ? 'on' : ''}" data-aa-toggle="auto_camera_enabled">
+            <button class="sm-toggle ${aaCamEnabled ? 'on' : ''}" data-aa-toggle="auto_camera_enabled" ${tip("Slå automatisk kameraaktivering til eller fra")}>
               <div class="dot"></div>
             </button>
           </div>
           ${aaCamEnabled ? `
             <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap">Forsinkelse: ${delayLabel(aaCamDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til kameraerne aktiveres")}>Forsinkelse: ${delayLabel(aaCamDelay)}</label>
               <input type="range" min="0" max="300" step="10" value="${aaCamDelay}"
-                     data-aa-range="auto_camera_delay"
+                     data-aa-range="auto_camera_delay" ${tip("Ventetid fra den sidste person forlader hjemmet, til kameraerne aktiveres")}
                      style="flex:1;accent-color:var(--sm-accent)">
             </div>
           ` : ''}
         </div>
 
+        ${groupLabel("Ankomst og trackere")}
+
         <!-- ARRIVAL CONFIRMATION -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
+        <div ${tip("Venter så længe efter en ankomst, før ventende handlinger annulleres. Hindrer at GPS-udsving nulstiller timerne.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
             ${icon("user")}
             <span style="font-size:13px;font-weight:600">Bekræftelse ved ankomst</span>
@@ -271,12 +278,12 @@ export const AutomationsMixin = (base) => class extends base {
             Vent så længe efter en person ankommer, før ventende handlinger annulleres. Forhindrer at GPS-udsving nulstiller timerne.
           </div>
           <input type="range" min="0" max="300" step="15" value="${aaArrivalDelay}"
-                 data-aa-range="arrival_confirmation_delay"
+                 data-aa-range="arrival_confirmation_delay" ${tip("Venter så længe efter en ankomst, før ventende handlinger annulleres")}
                  style="width:100%;accent-color:var(--sm-accent)">
         </div>
 
         <!-- STALE TRACKER TIMEOUT -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
+        <div ${tip("Hvor længe en tracker må sidde fast på ukendt eller utilgængelig, før den ikke længere blokerer 'hjem tomt'-vurderingen.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
             ${icon("user")}
             <span style="font-size:13px;font-weight:600">Fastlåst tracker-timeout</span>
@@ -286,12 +293,14 @@ export const AutomationsMixin = (base) => class extends base {
             Hvis en persons tracker sidder fast på "ukendt"/"utilgængelig" (fejlende GPS/wifi) i mindst denne tid, mens alle andre er væk, stopper den med at blokere "hjem tomt"-vurderingen. Under denne tid gælder den normale sikre regel: en uafklaret tracker forhindrer auto-arm/lås/kamera.
           </div>
           <input type="range" min="300" max="7200" step="300" value="${aaStaleTimeout}"
-                 data-aa-range="stale_tracker_timeout"
+                 data-aa-range="stale_tracker_timeout" ${tip("Hvor længe en tracker må sidde fast på ukendt eller utilgængelig, før den ikke længere blokerer")}
                  style="width:100%;accent-color:var(--sm-accent)">
         </div>
 
+        ${groupLabel("Besked og kontrol")}
+
         <!-- NOTIFICATION TARGET -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:16px">
+        <div ${tip("Til: alle brugere får besked om auto-handlinger. Fra: kun administratorer.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between">
             <div>
               <div style="font-size:13px;font-weight:600">Giv besked til alle brugere</div>
@@ -299,14 +308,14 @@ export const AutomationsMixin = (base) => class extends base {
                 TIL = alle brugere &nbsp;&bull;&nbsp; FRA = kun administratorer
               </div>
             </div>
-            <button class="sm-toggle ${aaNotifyAll ? 'on' : ''}" data-aa-toggle="notify_all_users">
+            <button class="sm-toggle ${aaNotifyAll ? 'on' : ''}" data-aa-toggle="notify_all_users" ${tip("Til: alle brugere. Fra: kun administratorer")}>
               <div class="dot"></div>
             </button>
           </div>
         </div>
 
         <!-- RECHECK ON REMOTE DISARM -->
-        <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:16px">
+        <div ${tip("Hvis alarmen frakobles fjernt, mens alle stadig er ude, genstartes timerne som om alle netop var gået.")} style="padding:14px;background:rgba(0,0,0,0.2);border-radius:10px;margin-bottom:16px">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${aaRecheckOnDisarm ? '12px' : '0'}">
             <div>
               <div style="font-size:13px;font-weight:600">Genstart tjek ved fjern-disarm</div>
@@ -314,39 +323,39 @@ export const AutomationsMixin = (base) => class extends base {
                 Hvis alarmen frakobles fjernt (f.eks. via appen) mens alle stadig er ude, genstartes disse timere som om alle netop var gået.
               </div>
             </div>
-            <button class="sm-toggle ${aaRecheckOnDisarm ? 'on' : ''}" data-aa-toggle="recheck_on_disarm">
+            <button class="sm-toggle ${aaRecheckOnDisarm ? 'on' : ''}" data-aa-toggle="recheck_on_disarm" ${tip("Genstart timerne, hvis alarmen frakobles fjernt, mens alle stadig er ude")}>
               <div class="dot"></div>
             </button>
           </div>
           ${aaRecheckOnDisarm ? `
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap">Vent efter disarm: ${delayLabel(aaRecheckDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid efter fjern-disarm, før tjekket kører")}>Vent efter disarm: ${delayLabel(aaRecheckDelay)}</label>
               <input type="range" min="0" max="300" step="15" value="${aaRecheckDelay}"
-                     data-aa-range="recheck_delay"
+                     data-aa-range="recheck_delay" ${tip("Ventetid efter fjern-disarm, før tjekket kører")}
                      style="flex:1;accent-color:var(--sm-accent)">
             </div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap">Min. tomgangstid: ${delayLabel(aaRecheckMinAway)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Hvor længe alle skal have været væk, før tjekket starter timerne igen")}>Min. tomgangstid: ${delayLabel(aaRecheckMinAway)}</label>
               <input type="range" min="0" max="1800" step="60" value="${aaRecheckMinAway}"
-                     data-aa-range="recheck_min_away_duration"
+                     data-aa-range="recheck_min_away_duration" ${tip("Hvor længe alle skal have været væk, før tjekket starter timerne igen")}
                      style="flex:1;accent-color:var(--sm-accent)">
             </div>
             <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:8px">Omfatter:</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px" ${tip("Genstarter også timeren for låsning af døre")}>
               <span style="font-size:12px">Lås</span>
-              <button class="sm-toggle ${aaRecheckIncLock ? 'on' : ''}" data-aa-toggle="recheck_include_lock">
+              <button class="sm-toggle ${aaRecheckIncLock ? 'on' : ''}" data-aa-toggle="recheck_include_lock" ${tip("Genstarter også timeren for låsning af døre")}>
                 <div class="dot"></div>
               </button>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px" ${tip("Genstarter også timeren for tilkobling af alarmen")}>
               <span style="font-size:12px">Alarm</span>
-              <button class="sm-toggle ${aaRecheckIncAlarm ? 'on' : ''}" data-aa-toggle="recheck_include_alarm">
+              <button class="sm-toggle ${aaRecheckIncAlarm ? 'on' : ''}" data-aa-toggle="recheck_include_alarm" ${tip("Genstarter også timeren for tilkobling af alarmen")}>
                 <div class="dot"></div>
               </button>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="display:flex;align-items:center;justify-content:space-between" ${tip("Genstarter også timeren for aktivering af kameraer")}>
               <span style="font-size:12px">Kamera</span>
-              <button class="sm-toggle ${aaRecheckIncCamera ? 'on' : ''}" data-aa-toggle="recheck_include_camera">
+              <button class="sm-toggle ${aaRecheckIncCamera ? 'on' : ''}" data-aa-toggle="recheck_include_camera" ${tip("Genstarter også timeren for aktivering af kameraer")}>
                 <div class="dot"></div>
               </button>
             </div>
@@ -357,7 +366,7 @@ export const AutomationsMixin = (base) => class extends base {
       </div>
 
       <!-- FAKE PRESENCE v2 -->
-      <div class="sm-card" style="padding:20px;margin-bottom:16px;border-color:${fpActive ? 'var(--sm-warning)' : 'var(--sm-border)'}">
+      <div class="sm-card" style="padding:20px;margin-bottom:16px;border-color:${fpActive ? 'var(--sm-warning)' : 'var(--sm-border)'}" ${tip("Simulerer tilstedeværelse, så valgte auto-handlinger ikke kører, mens personer er hjemme")}>
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:${fpActive ? '16px' : '0'}">
           <div style="width:38px;height:38px;border-radius:10px;
                       background:${fpActive ? 'var(--sm-warning-dim)' : 'rgba(255,255,255,0.06)'};
@@ -377,7 +386,7 @@ export const AutomationsMixin = (base) => class extends base {
               ${fpActive ? 'Aktiv &mdash; valgte auto-handlinger er blokeret' : 'Simulerer tilstedeværelse for at blokere valgte automatiske handlinger'}
             </div>
           </div>
-          <button class="sm-toggle ${fpActive ? 'on' : ''}" data-fp-toggle="active">
+          <button class="sm-toggle ${fpActive ? 'on' : ''}" data-fp-toggle="active" ${tip("Slå Fake Presence til eller fra")}>
             <div class="dot"></div>
           </button>
         </div>
@@ -388,7 +397,7 @@ export const AutomationsMixin = (base) => class extends base {
           </div>
 
           <!-- BLOCK ALARM -->
-          <div style="display:flex;align-items:center;justify-content:space-between;
+          <div ${tip("Alarmen tilkobles ikke automatisk, mens Fake Presence er til")} style="display:flex;align-items:center;justify-content:space-between;
                       padding:12px;background:rgba(0,0,0,0.2);border-radius:8px;margin-bottom:8px">
             <div style="display:flex;align-items:center;gap:8px">
               ${icon("shield")}
@@ -397,13 +406,13 @@ export const AutomationsMixin = (base) => class extends base {
                 <div style="font-size:11px;color:var(--sm-text-tertiary)">Alarmen tilkobles ikke automatisk</div>
               </div>
             </div>
-            <button class="sm-toggle ${fpBlockAlarm ? 'on' : ''}" data-fp-toggle="block_alarm">
+            <button class="sm-toggle ${fpBlockAlarm ? 'on' : ''}" data-fp-toggle="block_alarm" ${tip("Blokér automatisk tilkobling af alarmen")}>
               <div class="dot"></div>
             </button>
           </div>
 
           <!-- BLOCK LOCKS -->
-          <div style="display:flex;align-items:center;justify-content:space-between;
+          <div ${tip("Døre låses ikke automatisk, mens Fake Presence er til")} style="display:flex;align-items:center;justify-content:space-between;
                       padding:12px;background:rgba(0,0,0,0.2);border-radius:8px;margin-bottom:8px">
             <div style="display:flex;align-items:center;gap:8px">
               ${icon("lock")}
@@ -412,13 +421,13 @@ export const AutomationsMixin = (base) => class extends base {
                 <div style="font-size:11px;color:var(--sm-text-tertiary)">Døre låses ikke automatisk</div>
               </div>
             </div>
-            <button class="sm-toggle ${fpBlockLocks ? 'on' : ''}" data-fp-toggle="block_locks">
+            <button class="sm-toggle ${fpBlockLocks ? 'on' : ''}" data-fp-toggle="block_locks" ${tip("Blokér automatisk låsning af døre")}>
               <div class="dot"></div>
             </button>
           </div>
 
           <!-- BLOCK CAMERAS -->
-          <div style="display:flex;align-items:center;justify-content:space-between;
+          <div ${tip("Kameraer aktiveres ikke automatisk, mens Fake Presence er til")} style="display:flex;align-items:center;justify-content:space-between;
                       padding:12px;background:rgba(0,0,0,0.2);border-radius:8px;margin-bottom:16px">
             <div style="display:flex;align-items:center;gap:8px">
               ${icon("camera")}
@@ -427,7 +436,7 @@ export const AutomationsMixin = (base) => class extends base {
                 <div style="font-size:11px;color:var(--sm-text-tertiary)">Kameraer aktiveres ikke automatisk</div>
               </div>
             </div>
-            <button class="sm-toggle ${fpBlockCameras ? 'on' : ''}" data-fp-toggle="block_cameras">
+            <button class="sm-toggle ${fpBlockCameras ? 'on' : ''}" data-fp-toggle="block_cameras" ${tip("Blokér automatisk aktivering af kameraer")}>
               <div class="dot"></div>
             </button>
           </div>
