@@ -28,16 +28,18 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.1.8"
+# VERSION = "3.2.0"
 from __future__ import annotations
 
 import logging
 import time
+import uuid
 from collections import deque
+from functools import partial
 from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 
 from . import admin_alerts
 from .const import (
@@ -53,6 +55,7 @@ from .const import (
     EVENT_HOME_ALONE_ACTION_2,
     HOME_ALONE_DEFAULT_ACTION_1,
     HOME_ALONE_DEFAULT_ACTION_2,
+    PUSH_EVENT,
 )
 from .ws_helpers import _get_coordinator
 
@@ -64,6 +67,11 @@ LOW_BATTERY_DIGEST_HOUR = 9
 LOW_BATTERY_DIGEST_MINUTE = 0
 # A-10: in-memory log of the last sends (push and TTS). A restart clears it.
 NOTIFICATION_LOG_SIZE = 50
+# A-2 / A-7 / A-8: smoke alert acknowledgement. The Kvittér button carries this prefix.
+ACK_ACTION_PREFIX = "SECURE_ME_ACK_"
+# Repeat TTS to critical users at these delays, and escalate to admins at the end.
+SMOKE_REPEAT_TTS_SECONDS = (60, 120, 180)
+SMOKE_ESCALATION_SECONDS = 180
 
 CHANNEL_PUSH = "push"
 CHANNEL_TTS = "tts"
@@ -259,7 +267,10 @@ async def _send_push(
 
     service_data: dict[str, Any] = {"title": title, "message": message}
     if critical:
-        service_data["data"] = _critical_push_data()
+        critical_data = _critical_push_data()
+        if actions:
+            critical_data["actions"] = actions
+        service_data["data"] = critical_data
     elif actions:
         service_data["data"] = {"actions": actions}
 
@@ -449,6 +460,7 @@ async def _send_critical_to_all_users(
     store: Any,
     title: str,
     message: str,
+    actions: list[Any] | None = None,
 ) -> None:
     """Send critical alert to all users with receive_critical=True.
     Falls back to notify.notify if no users configured.
@@ -461,11 +473,26 @@ async def _send_critical_to_all_users(
         if not user.get("receive_critical", True):
             continue
         svc = user.get("notify_service", "notify.notify")
-        await _send_push(hass, svc, title, message, critical=True)
+        await _send_push(hass, svc, title, message, critical=True, actions=actions)
         sent = True
 
     if not sent:
-        await _send_push(hass, "notify.notify", title, message, critical=True)
+        await _send_push(
+            hass, "notify.notify", title, message, critical=True, actions=actions
+        )
+
+
+def _user_is_away(hass: HomeAssistant, user: dict[str, Any]) -> bool:
+    """A-4: True only when the user's person entity says not_home.
+
+    Users without a person entity, or with an unknown state, are not treated as
+    away, so a missing link never drops a message.
+    """
+    entity_id = user.get("person_entity") or user.get("tracker_entity")
+    if not entity_id:
+        return False
+    state = hass.states.get(entity_id)
+    return state is not None and state.state == "not_home"
 
 
 def _get_low_batteries(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -692,10 +719,15 @@ class NotificationDispatcher:
         self._smoke_sensors: set[str] = set()
         self._moisture_sensors: set[str] = set()
         self._last_alert_at: dict[str, float] = {}
+        # A-2 / A-7 / A-8: open smoke alerts, and the cancel callbacks of their follow-ups.
+        self._open_alerts: dict[str, dict[str, Any]] = {}
+        self._follow_up_cancels: dict[str, list[Any]] = {}
 
     @callback
     def async_setup(self) -> None:
         hass = self.hass
+
+        self._unsubs.append(hass.bus.async_listen(PUSH_EVENT, self._on_push_action))
 
         self._unsubs.append(
             async_track_time_change(
@@ -762,6 +794,11 @@ class NotificationDispatcher:
         _LOGGER.info("Secure Me NotificationDispatcher active")
 
     def async_unload(self) -> None:
+        for cancels in self._follow_up_cancels.values():
+            for cancel in cancels:
+                cancel()
+        self._follow_up_cancels.clear()
+        self._open_alerts.clear()
         for unsub in self._unsubs:
             try:
                 unsub()
@@ -916,6 +953,11 @@ class NotificationDispatcher:
 
         _LOGGER.critical("Secure Me FIRE ALERT: %s (%s)", sensor_name, entity_id)
 
+        alert_id = uuid.uuid4().hex[:8]
+        ack_actions = [{"action": f"{ACK_ACTION_PREFIX}{alert_id}", "title": "Kvittér"}]
+        self._open_alerts[alert_id] = {"sensor": sensor_name}
+        self._schedule_smoke_follow_up(alert_id, title, default_message)
+
         user_notifs = [
             n
             for n in (store.get_notifications().values() if store else [])
@@ -937,7 +979,9 @@ class NotificationDispatcher:
                     svc = user.get("notify_service") or notif.get(
                         "service", "notify.notify"
                     )
-                    await _send_push(self.hass, svc, title, msg, critical=True)
+                    await _send_push(
+                        self.hass, svc, title, msg, critical=True, actions=ack_actions
+                    )
                     if CHANNEL_TTS in channels:
                         sp_ids = notif.get("tts_speakers") or None
                         await _send_tts_to_user(
@@ -956,9 +1000,112 @@ class NotificationDispatcher:
                         title,
                         msg,
                         critical=True,
+                        actions=ack_actions,
                     )
         else:
-            await _send_critical_to_all_users(self.hass, store, title, default_message)
+            await _send_critical_to_all_users(
+                self.hass, store, title, default_message, actions=ack_actions
+            )
+
+    # ── A-2 / A-7 / A-8: acknowledgement and follow-up for smoke alerts ──────
+
+    def _schedule_smoke_follow_up(
+        self, alert_id: str, title: str, message: str
+    ) -> None:
+        cancels: list[Any] = []
+        for delay in SMOKE_REPEAT_TTS_SECONDS:
+            cancels.append(
+                async_call_later(
+                    self.hass,
+                    delay,
+                    partial(self._repeat_smoke_tts, alert_id, message),
+                )
+            )
+        cancels.append(
+            async_call_later(
+                self.hass,
+                SMOKE_ESCALATION_SECONDS,
+                partial(self._escalate_smoke, alert_id, title, message),
+            )
+        )
+        self._follow_up_cancels[alert_id] = cancels
+
+    async def _on_push_action(self, event: Event) -> None:
+        """A-2: the Kvittér button stops repeats and escalation for that alarm.
+
+        Only the ack prefix is handled here. Arm and disarm actions stay with the
+        coordinator, which refuses them without a code.
+        """
+        action = (
+            event.data.get("actionName")
+            if "actionName" in event.data
+            else event.data.get("action")
+        )
+        if not isinstance(action, str) or not action.startswith(ACK_ACTION_PREFIX):
+            return
+        self._ack_alert(action[len(ACK_ACTION_PREFIX) :])
+
+    def _ack_alert(self, alert_id: str) -> None:
+        record = self._open_alerts.pop(alert_id, None)
+        if record is None:
+            return
+        for cancel in self._follow_up_cancels.pop(alert_id, []):
+            cancel()
+        sensor = str(record.get("sensor", ""))
+        _LOGGER.info("Secure Me FIRE ALERT acknowledged: %s", sensor)
+        _log_send(
+            self.hass,
+            channel="ack",
+            target="smoke",
+            title=sensor,
+            ok=True,
+            detail="kvitteret",
+        )
+
+    async def _repeat_smoke_tts(
+        self, alert_id: str, message: str, _now: Any = None
+    ) -> None:
+        if alert_id not in self._open_alerts:
+            return
+        store = _get_store(self.hass)
+        users = store.get_users() if store else {}
+        for user in users.values():
+            if not user.get("enabled", True) or not user.get("receive_critical", True):
+                continue
+            await _send_tts_to_user(
+                self.hass, user, message, urgent=True, critical=True
+            )
+
+    async def _escalate_smoke(
+        self, alert_id: str, title: str, message: str, _now: Any = None
+    ) -> None:
+        if alert_id not in self._open_alerts:
+            return
+        store = _get_store(self.hass)
+        users = store.get_users() if store else {}
+        escalated_title = f"ESKALERET: {title}"
+        escalated_message = (
+            f"Ikke kvitteret efter {SMOKE_ESCALATION_SECONDS // 60} min. {message}"
+        )
+        await _send_critical_to_all_users(
+            self.hass, store, escalated_title, escalated_message
+        )
+        for user in users.values():
+            # Admins who are not critical receivers still get the escalation.
+            if (
+                user.get("admin")
+                and user.get("enabled", True)
+                and not user.get("receive_critical", True)
+            ):
+                await _send_push(
+                    self.hass,
+                    user.get("notify_service") or "notify.notify",
+                    escalated_title,
+                    escalated_message,
+                    critical=True,
+                )
+        self._open_alerts.pop(alert_id, None)
+        self._follow_up_cancels.pop(alert_id, None)
 
     async def _fire_moisture_alert(self, sensor_name: str, entity_id: str) -> None:
         """Always-on critical alert — ignores notification toggle."""
@@ -1055,12 +1202,14 @@ class NotificationDispatcher:
             title = f"Secure Me: {notif.get('name', 'Low Battery Alert')}"
             channels = notif.get("channels", [CHANNEL_PUSH])
 
-            # Send to all users with receive_alerts=True
+            # Send to all users with receive_alerts=True who are not away (A-4)
             sent = False
             for user in users.values():
                 if not user.get("enabled", True):
                     continue
                 if not user.get("receive_alerts", True):
+                    continue
+                if _user_is_away(self.hass, user):
                     continue
                 svc = user.get("notify_service") or notif.get(
                     "service", "notify.notify"

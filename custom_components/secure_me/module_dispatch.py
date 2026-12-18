@@ -16,7 +16,7 @@ needs to change.
 
 from __future__ import annotations
 
-# VERSION = "3.1.8"
+# VERSION = "3.2.0"
 import logging
 import time
 from typing import Any

@@ -137,4 +137,4 @@ export const MODULE_LIST_SPECS = {
 };
 
 export const DOMAIN = "secure_me";
-export const VERSION = "3.1.8";
+export const VERSION = "3.2.0";

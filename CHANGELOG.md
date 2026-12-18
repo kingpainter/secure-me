@@ -1,5 +1,37 @@
 # Secure Me - Changelog
 
+## [3.2.0] - 2026-12-18
+
+### Added
+- Smoke alert push has a "Kvittér" button. Acknowledging it stops the repeat alerts and the escalation for that alarm. The siren is not changed.
+- Smoke alerts are repeated by TTS to users who receive critical alerts at 60, 120 and 180 seconds after the first alert, until acknowledged.
+- A smoke alert that is not acknowledged within 180 seconds sends an "ESKALERET" push to all users who receive critical alerts and to admins.
+
+### Changed
+- The daily low-battery digest skips users whose person entity or device tracker is `not_home`. An unknown state is not treated as away.
+
+### Tests
+- New tests: `test_smoke_ack_and_follow_up.py` (5), `test_low_battery_away_users.py` (2). CI is authoritative.
+
+## [3.1.9] - 2026-12-18
+
+### Added
+- Notification log: the last 50 push and TTS sends, with time, target, status and error detail, shown from the Log button on the automations tab. The log is kept in memory and is cleared on restart.
+- Cooldown field per smoke or water-leak notification (`cooldown_seconds`, 0-3600, default 120). 0 turns repeat suppression off.
+- Smoke and water-leak alerts name the area and zone, for example "Smoke detected by Kitchen in Stue, zone Køkken at 22:30".
+- Daily low-battery digest at 09:00, sent only when a battery is below 15 %.
+- A notify service that fails is reported to admins through the admin alert module, and the report is cleared when the service works again.
+
+### Changed
+- If a push cannot be sent to a user and TTS was not chosen for that notification, the message is spoken to that user instead. Smoke and water-leak alerts are not changed.
+
+### Fixed
+- Low-battery notifications were only sent by the test button. The daily digest now sends them automatically.
+- One user's failing notification (bad quiet-hours setting, missing notify service, failing speaker) no longer stops the alert for the other users.
+
+### Tests
+- New tests: `test_notification_alert_context.py`, `test_notification_cooldown_setting.py`, `test_notification_delivery_isolation.py`, `test_notification_push_fallback.py`, `test_notification_push_health.py`, `test_notification_low_battery_digest.py`, `test_notification_log.py`, `test_notification_log_wiring.py`, `test_panel_notification_cooldown_field.py`. CI is authoritative.
+
 ## [3.1.8] - 2026-12-18
 
 ### Changed

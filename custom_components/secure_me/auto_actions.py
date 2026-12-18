@@ -16,7 +16,7 @@ State machine per action:
 
 from __future__ import annotations
 
-# VERSION = "3.1.8"
+# VERSION = "3.2.0"
 import asyncio
 import logging
 import time
