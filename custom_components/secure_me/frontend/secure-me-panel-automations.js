@@ -100,7 +100,10 @@ export const AutomationsMixin = (base) => class extends base {
               <h3 class="section-title" style="margin:0">Brugerdefinerede notifikationer</h3>
               <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:2px">Brugerdefinerede alarmer og automatiseringer</div>
             </div>
-            <button class="sm-btn primary sm" data-action="add-notification">${icon('plus')} Tilføj</button>
+            <div style="display:flex;gap:8px">
+              <button class="sm-btn sm" data-action="open-notif-log">Log</button>
+              <button class="sm-btn primary sm" data-action="add-notification">${icon('plus')} Tilføj</button>
+            </div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
             ${customNotifs.map(customNotifCard).join('') || '<div style="grid-column:1/-1;text-align:center;color:var(--sm-text-tertiary);font-size:12px;padding:12px">Ingen brugerdefinerede notifikationer. Klik Tilføj for at oprette en.</div>'}

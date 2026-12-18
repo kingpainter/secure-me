@@ -33,10 +33,13 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import deque
 from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_change
 
+from . import admin_alerts
 from .const import (
     CONF_HOME_ALONE_ACTION_1,
     CONF_HOME_ALONE_ACTION_2,
@@ -56,6 +59,11 @@ from .ws_helpers import _get_coordinator
 _LOGGER = logging.getLogger(__name__)
 
 NOTIF_BATTERY_THRESHOLD = 15
+# A-3: one low-battery digest per day, at this local time. Only sent when a battery is low.
+LOW_BATTERY_DIGEST_HOUR = 9
+LOW_BATTERY_DIGEST_MINUTE = 0
+# A-10: in-memory log of the last sends (push and TTS). A restart clears it.
+NOTIFICATION_LOG_SIZE = 50
 
 CHANNEL_PUSH = "push"
 CHANNEL_TTS = "tts"
@@ -156,6 +164,73 @@ def _critical_push_data() -> dict[str, Any]:
     }
 
 
+def _notification_log(hass: HomeAssistant) -> deque[dict[str, Any]]:
+    data = getattr(hass, "data", None)
+    if not isinstance(data, dict):
+        return deque(maxlen=NOTIFICATION_LOG_SIZE)
+    domain = data.setdefault(DOMAIN, {})
+    log: deque[dict[str, Any]] = domain.setdefault(
+        "notification_log", deque(maxlen=NOTIFICATION_LOG_SIZE)
+    )
+    return log
+
+
+def _log_send(
+    hass: HomeAssistant,
+    *,
+    channel: str,
+    target: str,
+    title: str,
+    ok: bool,
+    detail: str = "",
+) -> None:
+    """A-10: record one send attempt (push or TTS)."""
+    from homeassistant.util import dt as dt_util
+
+    _notification_log(hass).append(
+        {
+            "time": dt_util.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "channel": channel,
+            "target": target,
+            "title": title,
+            "ok": ok,
+            "detail": detail,
+        }
+    )
+
+
+def get_notification_log(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Newest first."""
+    return list(reversed(_notification_log(hass)))
+
+
+def _push_health(
+    hass: HomeAssistant, service: str, ok: bool, detail: str = "", title: str = ""
+) -> None:
+    """A-5: report a failing notify service to the admin, and clear it once it works again.
+
+    Uses admin_alerts, so repeats are deduplicated and the daily push cap applies.
+    A-10: also records the attempt in the notification log.
+    """
+    _log_send(hass, channel="push", target=service, title=title, ok=ok, detail=detail)
+    key = f"notify_failed:{service}"
+    if ok:
+        admin_alerts.resolve_soon(
+            hass,
+            key=key,
+            title=f"Notifikation via {service}",
+            message="Beskeder kan sendes igen.",
+        )
+    else:
+        admin_alerts.alert_soon(
+            hass,
+            level="error",
+            key=key,
+            title=f"Notifikation fejlede: {service}",
+            message=detail or "Kunne ikke sende via servicen.",
+        )
+
+
 async def _send_push(
     hass: HomeAssistant,
     service: str,
@@ -164,16 +239,23 @@ async def _send_push(
     *,
     critical: bool = False,
     actions: list[Any] | None = None,
-) -> None:
-    """Send a push notification via a notify service."""
+) -> bool:
+    """Send a push notification via a notify service.
+
+    Returns False when the call could not be made (bad service name or the
+    service call raised). With blocking=False, a True result means the call
+    was accepted, not that the phone received the message.
+    """
     if not isinstance(service, str):
         _LOGGER.error("Invalid notify service %r for '%s'", service, title)
-        return
+        _push_health(hass, str(service), False, "Ugyldigt notify-servicenavn.", title)
+        return False
     try:
         svc_domain, svc_name = service.split(".", 1)
     except ValueError:
         _LOGGER.error("Invalid notify service '%s'", service)
-        return
+        _push_health(hass, service, False, "Ugyldigt notify-servicenavn.", title)
+        return False
 
     service_data: dict[str, Any] = {"title": title, "message": message}
     if critical:
@@ -188,6 +270,10 @@ async def _send_push(
         _LOGGER.debug("Push sent via %s (critical=%s): %s", service, critical, title)
     except Exception as err:
         _LOGGER.error("Failed to send push via %s: %s", service, err)
+        _push_health(hass, service, False, f"Kald fejlede: {err}", title)
+        return False
+    _push_health(hass, service, True, "", title)
+    return True
 
 
 async def _send_tts_to_user(
@@ -220,9 +306,24 @@ async def _send_tts_to_user(
         await tts.announce_system(
             message, urgent=urgent, speaker_ids=speaker_ids or None
         )
+        _log_send(
+            hass,
+            channel="tts",
+            target=str(user.get("name", "?")),
+            title=message[:60],
+            ok=True,
+        )
     except Exception as err:
         _LOGGER.error(
             "TTS announcement failed for user '%s': %s", user.get("name", "?"), err
+        )
+        _log_send(
+            hass,
+            channel="tts",
+            target=str(user.get("name", "?")),
+            title=message[:60],
+            ok=False,
+            detail=str(err),
         )
 
 
@@ -248,8 +349,10 @@ async def _dispatch_to_user(
         "service", "notify.notify"
     )
 
+    speaker_ids = notif.get("tts_speakers") or None
+    push_ok = True
     if CHANNEL_PUSH in channels:
-        await _send_push(
+        push_ok = await _send_push(
             hass,
             push_service,
             title,
@@ -259,9 +362,17 @@ async def _dispatch_to_user(
         )
 
     if CHANNEL_TTS in channels and message:
-        speaker_ids = notif.get("tts_speakers") or None
         await _send_tts_to_user(
             hass, user or {}, message, urgent=critical, speaker_ids=speaker_ids
+        )
+    elif not push_ok and user and message:
+        # A-11: push could not be sent and TTS was not chosen, so speak it instead.
+        # Critical alerts are not changed here; see _fire_smoke_alert and _fire_moisture_alert.
+        _LOGGER.warning(
+            "Push failed for user '%s', falling back to TTS", user.get("name", "?")
+        )
+        await _send_tts_to_user(
+            hass, user, message, urgent=critical, speaker_ids=speaker_ids
         )
 
 
@@ -586,6 +697,16 @@ class NotificationDispatcher:
     def async_setup(self) -> None:
         hass = self.hass
 
+        self._unsubs.append(
+            async_track_time_change(
+                hass,
+                self._on_low_battery_digest,
+                hour=LOW_BATTERY_DIGEST_HOUR,
+                minute=LOW_BATTERY_DIGEST_MINUTE,
+                second=0,
+            )
+        )
+
         discovered = _discover_safety_sensors(hass)
         self._smoke_sensors = set(discovered["smoke"])
         self._moisture_sensors = set(discovered["moisture"])
@@ -897,6 +1018,15 @@ class NotificationDispatcher:
             await _send_critical_to_all_users(self.hass, store, title, default_message)
 
     # ── Low battery ──────────────────────────────────────────────────────────
+
+    async def _on_low_battery_digest(self, _now: Any) -> None:
+        """Daily digest: send the low-battery notification if any battery is low."""
+        if not _get_low_batteries(self.hass):
+            return
+        try:
+            await self.dispatch_low_battery()
+        except Exception as err:
+            _LOGGER.error("Low battery digest failed: %s", err)
 
     async def dispatch_low_battery(self) -> None:
         store = _get_store(self.hass)

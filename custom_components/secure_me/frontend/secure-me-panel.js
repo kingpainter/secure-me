@@ -744,6 +744,7 @@ class SecureMePanelCore extends HTMLElement {
           : wantDialog === 'lights'  ? this._renderLightsDialog()
           : wantDialog === 'tts'          ? this._renderTTSDialog()
           : wantDialog === 'notification'  ? this._renderNotificationDialog()
+          : wantDialog === 'notif-log'     ? this._renderNotificationLogDialog()
           : wantDialog === 'user'         ? this._renderUserDialog()
           : wantDialog === 'sched-test'   ? this._renderSchedDialog()
           : wantDialog === 'zone'         ? this._renderZoneDialog()
@@ -1124,7 +1125,7 @@ class SecureMePanelCore extends HTMLElement {
         }
       });
     });
-    ['notif-name','notif-trigger','notif-service','notif-message'].forEach(id => {
+    ['notif-name','notif-trigger','notif-service','notif-message','notif-cooldown_seconds'].forEach(id => {
       const el = dlg.querySelector('#' + id);
       if (!el) return;
       const field = id.replace('notif-', '');
@@ -1658,6 +1659,9 @@ class SecureMePanelCore extends HTMLElement {
 
     root.querySelectorAll("[data-action='add-notification']").forEach(btn => {
       btn.addEventListener("click", () => this._openNotificationDialog());
+    });
+    root.querySelectorAll("[data-action='open-notif-log']").forEach(btn => {
+      btn.addEventListener("click", () => this._openNotificationLog());
     });
     // Open buttons for the list dialogs (camera, lock, siren)
     for (const [key, spec] of Object.entries(MODULE_LIST_SPECS)) {

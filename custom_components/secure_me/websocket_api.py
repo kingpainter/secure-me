@@ -57,6 +57,7 @@ from .ws_modules import (
     ws_get_home_alone_cameras,
     ws_get_module_entities,
     ws_get_modules,
+    ws_get_notification_log,
     ws_get_notifications,
     ws_get_notify_services,
     ws_get_scheduled_tests,
@@ -159,6 +160,7 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
     _register(ws_get_modules)
     _register(ws_save_module)
     _register(ws_get_module_entities)
+    _register(ws_get_notification_log)
     _register(ws_get_notifications)
     _register(ws_save_notification)
     _register(ws_delete_notification)

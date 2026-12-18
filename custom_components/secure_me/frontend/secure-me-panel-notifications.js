@@ -22,9 +22,56 @@ export const NotificationsMixin = (base) => class extends base {
       enabled: existing?.enabled !== false,
       actions: existing?.actions || [],
       tts_speakers: existing?.tts_speakers || [],  // v1.4.3: [] = all speakers
+      cooldown_seconds: existing?.cooldown_seconds ?? '',  // smoke / water_leak only; '' = default
     };
     this._showDialog = 'notification';
     this._render();
+  }
+
+  async _openNotificationLog() {
+    const result = await this._callWS('get_notification_log', {});
+    this._notifLog = result?.entries || [];
+    this._showDialog = 'notif-log';
+    this._render();
+  }
+
+  _renderNotificationLogDialog() {
+    const rows = (this._notifLog || []).map(e => `
+      <tr>
+        <td style="white-space:nowrap;padding:4px 6px">${esc(e.time || '')}</td>
+        <td style="padding:4px 6px">${esc(e.channel || '')}</td>
+        <td style="padding:4px 6px">${esc(e.target || '')}</td>
+        <td style="padding:4px 6px">${esc(e.title || '')}</td>
+        <td style="padding:4px 6px;color:${e.ok ? 'var(--sm-text-secondary)' : 'var(--sm-red)'}">${e.ok ? 'OK' : 'Fejl'}</td>
+        <td style="padding:4px 6px">${esc(e.detail || '')}</td>
+      </tr>`).join('');
+    return `
+      <div class="config-dialog-overlay">
+        <div class="config-dialog" style="max-width:860px">
+          <div class="dialog-header">
+            <div class="dialog-title">Notifikationslog</div>
+            <button class="dialog-close" data-action="close-dialog">${icon('close')}</button>
+          </div>
+          <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:8px">
+            Seneste 50 forsøg. Loggen er kun i hukommelsen og nulstilles ved genstart af Home Assistant.
+          </div>
+          <div style="overflow:auto;max-height:60vh">
+            <table style="width:100%;font-size:12px;border-collapse:collapse">
+              <thead>
+                <tr style="text-align:left;color:var(--sm-text-tertiary)">
+                  <th style="padding:4px 6px">Tidspunkt</th>
+                  <th style="padding:4px 6px">Kanal</th>
+                  <th style="padding:4px 6px">Modtager</th>
+                  <th style="padding:4px 6px">Titel</th>
+                  <th style="padding:4px 6px">Status</th>
+                  <th style="padding:4px 6px">Detalje</th>
+                </tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:12px">Ingen poster endnu.</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
   }
 
   async _loadNotifyServices() {
@@ -53,6 +100,16 @@ export const NotificationsMixin = (base) => class extends base {
       enabled: this._tempConfig.enabled !== false,
       tts_speakers: this._tempConfig.tts_speakers || [],
     };
+
+    const cooldownRaw = String(this._tempConfig.cooldown_seconds ?? '').trim();
+    if (['smoke', 'water_leak'].includes(this._tempConfig.trigger) && cooldownRaw !== '') {
+      const cooldown = Number(cooldownRaw);
+      if (!Number.isInteger(cooldown) || cooldown < 0 || cooldown > 3600) {
+        this._toast('Gentagelsesspærre skal være et helt tal fra 0 til 3600.', 'warning');
+        return;
+      }
+      config.cooldown_seconds = cooldown;
+    }
 
     const result = await this._callWS('save_notification', { notification_id: notifId, config });
     this._automationsRenderCache = null;
@@ -125,6 +182,15 @@ export const NotificationsMixin = (base) => class extends base {
                    placeholder="e.g. Alarm armed by {armed_by}" value="${tc.message || ''}">
             <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">
               Variables: {state} {armed_by} {disarmed_by} {triggered_by} {sensor_list} {count}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Gentagelsesspærre (sekunder)</label>
+            <input type="number" class="form-input" id="notif-cooldown_seconds" min="0" max="3600" step="1"
+                   placeholder="120" value="${esc(String(tc.cooldown_seconds ?? ''))}">
+            <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">
+              Kun for Røg og Vand (kritisk). Gentagne alarmer fra samme sensor inden for denne tid sender ikke push eller TTS igen. Tom = 120. 0 = ingen spærre.
             </div>
           </div>
 

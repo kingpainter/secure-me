@@ -118,6 +118,24 @@ async def ws_get_module_entities(
 
 @websocket_command(
     {
+        vol.Required("type"): f"{DOMAIN}/get_notification_log",
+    }
+)
+@require_admin
+@async_response
+async def ws_get_notification_log(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """A-10: recent notification sends, newest first. Kept in memory only."""
+    from .notification_dispatcher import get_notification_log
+
+    connection.send_result(msg["id"], {"entries": get_notification_log(hass)})
+
+
+@websocket_command(
+    {
         vol.Required("type"): f"{DOMAIN}/get_notifications",
     }
 )
