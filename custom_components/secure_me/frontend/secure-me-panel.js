@@ -436,7 +436,10 @@ class SecureMePanelCore extends HTMLElement {
     if (zones) this._data.zones = zones.zones || {};
     if (users) this._data.users = users.users || {};
     if (modules) this._data.modules = modules.modules || {};
-    if (notifications) this._data.notifications = notifications.notifications || {};
+    if (notifications) {
+      this._data.notifications = notifications.notifications || {};
+      this._data.digestTime = notifications.low_battery_digest_time || "09:00";
+    }
     if (automations) this._data.automations = automations.automations || {};
     if (state) {
       this._alarmState       = state.state       || "disarmed";
@@ -1485,6 +1488,22 @@ class SecureMePanelCore extends HTMLElement {
           this._toast('Auto-handlinger gemt', 'success');
         } else {
           this._toast('Kunne ikke gemme', 'error');
+        }
+      });
+    });
+
+    // Notifications: time of the daily low-battery digest
+    root.querySelectorAll("[data-action='save-digest-time']").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const input = root.querySelector("#digest-time");
+        const value = input ? input.value : "";
+        const result = await this._callWS("save_low_battery_digest_time", { time: value });
+        if (result && result.success) {
+          this._data.digestTime = value;
+          this._toast("Tidspunkt for batteri-oversigt gemt", "success");
+          this._render();
+        } else {
+          this._toast("Kunne ikke gemme tidspunktet (brug HH:MM)", "error");
         }
       });
     });

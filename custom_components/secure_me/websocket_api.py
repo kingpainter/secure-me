@@ -14,7 +14,7 @@ This file just imports and registers them, and starts the notification
 dispatcher.
 """
 
-# VERSION = "3.5.0"
+# VERSION = "3.6.0"
 from __future__ import annotations
 
 import logging
@@ -68,6 +68,7 @@ from .ws_modules import (
     ws_run_test,
     ws_save_automation,
     ws_save_home_alone_cameras,
+    ws_save_low_battery_digest_time,
     ws_save_module,
     ws_save_notification,
     ws_save_scheduled_test,
@@ -163,6 +164,7 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
     _register(ws_get_notification_log)
     _register(ws_get_notifications)
     _register(ws_save_notification)
+    _register(ws_save_low_battery_digest_time)
     _register(ws_delete_notification)
     _register(ws_test_notification)
     _register(ws_get_notify_services)

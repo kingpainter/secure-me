@@ -1,6 +1,6 @@
 """WebSocket API — Module, Notification, Test and Presence commands for Secure Me."""
 
-# VERSION = "3.5.0"
+# VERSION = "3.6.0"
 from __future__ import annotations
 
 import asyncio
@@ -153,7 +153,13 @@ async def ws_get_notifications(
         return
 
     notifications = store.get_notifications()
-    connection.send_result(msg["id"], {"notifications": notifications})
+    connection.send_result(
+        msg["id"],
+        {
+            "notifications": notifications,
+            "low_battery_digest_time": store.get_low_battery_digest_time(),
+        },
+    )
 
 
 @websocket_command(
@@ -179,6 +185,39 @@ async def ws_save_notification(
     notif_id = msg["notification_id"] or str(uuid.uuid4())[:8]
     await store.async_save_notification(notif_id, msg["config"])
     connection.send_result(msg["id"], {"success": True, "notification_id": notif_id})
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/save_low_battery_digest_time",
+        vol.Required("time"): str,
+    }
+)
+@require_admin
+@async_response
+async def ws_save_low_battery_digest_time(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Save the time of the daily low-battery digest (HH:MM)."""
+    from .notification_dispatcher import (
+        parse_digest_time,
+        reschedule_low_battery_digest,
+    )
+
+    store = _get_store(hass)
+    if not store:
+        connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
+        return
+    try:
+        parse_digest_time(msg["time"])
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_time", "Tidspunkt skal være HH:MM")
+        return
+    await store.async_save_low_battery_digest_time(msg["time"])
+    reschedule_low_battery_digest(hass)
+    connection.send_result(msg["id"], {"success": True})
 
 
 @websocket_command(

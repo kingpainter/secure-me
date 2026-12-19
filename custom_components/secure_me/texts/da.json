@@ -1,0 +1,20 @@
+{
+  "smoke_title": "BRANDALARM: {sensor}",
+  "smoke_template": "BRANDALARM: Røg registreret af {sensor} i {area}, zone {zone} kl. {time}. Forlad bygningen med det samme!",
+  "water_title": "VANDLÆKAGE: {sensor}",
+  "water_template": "VANDLÆKAGE registreret af {sensor} i {area}, zone {zone} kl. {time}. Luk for vandforsyningen med det samme!",
+  "escalated_title": "ESKALERET: {title}",
+  "escalated_message": "Ikke kvitteret efter {minutes} min. {message}",
+  "no_low_battery": "Ingen sensorer under grænsen.",
+  "low_battery_name": "Lavt batteri",
+  "push_ok_title": "Notifikation via {service}",
+  "push_ok_message": "Beskeder kan sendes igen.",
+  "push_failed_title": "Notifikation fejlede: {service}",
+  "push_failed_default": "Kunne ikke sende via servicen.",
+  "home_alone_title": "Home Alone-alarm",
+  "home_alone_message": "{sensor} blev åbnet.",
+  "invalid_service": "Ugyldigt notify-servicenavn.",
+  "home_alone_action_1": "Hvor skal du hen?",
+  "home_alone_action_2": "Luk venligst døren.",
+  "call_failed": "Kald fejlede: {err}"
+}

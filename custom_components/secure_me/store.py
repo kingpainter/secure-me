@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.5.0"
+# VERSION = "3.6.0"
 import asyncio
 import base64
 import concurrent.futures
@@ -301,6 +301,7 @@ class SecureMeStore:
                 ATTR_FLOORPLAN_HEIGHT: 0,
                 ATTR_FLOORPLAN_MARKERS: {},
             },
+            "notification_settings": {"low_battery_digest_time": "09:00"},
             "nfc_tags": {},  # NFC tag registrations: {tag_id: {user_id, action, name, requires_pin, created_at}}
         }
 
@@ -859,6 +860,18 @@ class SecureMeStore:
         self._schedule_save()
 
     # -- Notifications -------------------------------------------------------
+
+    def get_low_battery_digest_time(self) -> str:
+        """Time of the daily low-battery digest as 'HH:MM' (default 09:00)."""
+        settings = self._data.get("notification_settings", {})
+        return str(settings.get("low_battery_digest_time", "09:00"))
+
+    async def async_save_low_battery_digest_time(self, value: str) -> None:
+        """Save the digest time. The caller validates the format."""
+        self._data.setdefault("notification_settings", {})[
+            "low_battery_digest_time"
+        ] = value
+        self._schedule_save()
 
     def get_notifications(self) -> dict[str, Any]:
         """Get all notification configurations."""

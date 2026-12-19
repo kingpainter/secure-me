@@ -41,13 +41,22 @@ export const AutomationsMixin = (base) => class extends base {
 
   _renderAutomations() {
     const aCacheKey = JSON.stringify({
-      n: this._data.notifications, a: this._data.automations, sec: this._autoSection
+      n: this._data.notifications, dt: this._data.digestTime, a: this._data.automations, sec: this._autoSection
     });
     if (this._automationsRenderKey === aCacheKey && this._automationsRenderCache) return this._automationsRenderCache;
     const section = this._autoSection;
     const notifications = this._data.notifications || {};
     const automations = this._data.automations || {};
 
+    const digestTime = this._data.digestTime || "09:00";
+    const digestRow = `
+      <div class="sm-card" title="Sendes én gang om dagen, og kun når et batteri er under 15 %."
+           style="padding:12px 14px;display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <div style="flex:1;font-size:13px">Batteri-oversigt sendes kl.</div>
+        <input type="time" id="digest-time" value="${digestTime}" style="font-size:13px">
+        <button class="sm-btn primary sm" data-action="save-digest-time">Gem</button>
+      </div>
+    `;
     const __ahtml = `
       <div class="segment-control">
         <button class="segment-btn ${section === "notifications" ? "active" : ""}"
@@ -57,6 +66,7 @@ export const AutomationsMixin = (base) => class extends base {
       </div>
 
       ${section === "notifications" ? `
+        ${digestRow}
         ` + (() => {
           const SYSTEM_TRIGGERS = ['armed','disarmed','triggered','arming','pending','low_battery','smoke','water_leak'];
           const systemNotifs = Object.entries(notifications).filter(([,n]) => SYSTEM_TRIGGERS.includes(n.trigger));

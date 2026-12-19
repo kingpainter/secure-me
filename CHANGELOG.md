@@ -1,5 +1,17 @@
 # Secure Me - Changelog
 
+## [3.6.0] - 2026-12-19
+
+### Added
+- The time of the daily low-battery digest can be set in the Notifications tab (HH:MM, default 09:00). It takes effect without a restart.
+
+### Changed
+- `get_notifications` also returns `low_battery_digest_time`.
+- Standard notification texts are read from `texts/en.json` and `texts/da.json`. English is the default, and Danish is used when Home Assistant's language is Danish.
+
+### Tests
+- New tests: `test_low_battery_digest_time.py`. `test_store.py` expects the new `notification_settings` key. CI is authoritative.
+
 ## [3.5.0] - 2026-12-19
 
 ### Changed

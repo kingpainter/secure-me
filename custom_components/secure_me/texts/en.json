@@ -1,0 +1,20 @@
+{
+  "smoke_title": "FIRE ALERT: {sensor}",
+  "smoke_template": "FIRE ALERT: Smoke detected by {sensor} in {area}, zone {zone} at {time}. Evacuate immediately!",
+  "water_title": "WATER LEAK: {sensor}",
+  "water_template": "WATER LEAK detected by {sensor} in {area}, zone {zone} at {time}. Shut off water supply immediately!",
+  "escalated_title": "ESCALATED: {title}",
+  "escalated_message": "Not acknowledged after {minutes} min. {message}",
+  "no_low_battery": "No sensors below threshold.",
+  "low_battery_name": "Low Battery Alert",
+  "push_ok_title": "Notification via {service}",
+  "push_ok_message": "Messages can be sent again.",
+  "push_failed_title": "Notification failed: {service}",
+  "push_failed_default": "The service could not be called.",
+  "home_alone_title": "Home Alone Alert",
+  "home_alone_message": "{sensor} was opened.",
+  "invalid_service": "Invalid notify service name.",
+  "home_alone_action_1": "Where are you going?",
+  "home_alone_action_2": "Please close the door.",
+  "call_failed": "Call failed: {err}"
+}

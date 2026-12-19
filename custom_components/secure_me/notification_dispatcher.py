@@ -28,10 +28,11 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.5.0"
+# VERSION = "3.6.0"
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 from collections import deque
@@ -64,6 +65,24 @@ NOTIF_BATTERY_THRESHOLD = 15
 # A-3: one low-battery digest per day, at this local time. Only sent when a battery is low.
 LOW_BATTERY_DIGEST_HOUR = 9
 LOW_BATTERY_DIGEST_MINUTE = 0
+_DIGEST_TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def parse_digest_time(value: str) -> tuple[int, int]:
+    """Parse 'HH:MM' (00:00-23:59). Raises ValueError for anything else."""
+    match = _DIGEST_TIME_RE.match(value or "")
+    if not match:
+        raise ValueError(value)
+    return int(match.group(1)), int(match.group(2))
+
+
+def reschedule_low_battery_digest(hass: HomeAssistant) -> None:
+    """Apply a changed digest time without a restart."""
+    dispatcher = hass.data.get(DOMAIN, {}).get("_notification_dispatcher")
+    if dispatcher is not None:
+        dispatcher.schedule_low_battery_digest()
+
+
 # A-10: in-memory log of the last sends (push and TTS). A restart clears it.
 NOTIFICATION_LOG_SIZE = 50
 # A-2 / A-7 / A-8: smoke alert acknowledgement. The Kvittér button carries this prefix.
@@ -731,6 +750,7 @@ class NotificationDispatcher:
         # A-2 / A-7 / A-8: open smoke alerts, and the cancel callbacks of their follow-ups.
         self._open_alerts: dict[str, dict[str, Any]] = {}
         self._follow_up_cancels: dict[str, list[Any]] = {}
+        self._digest_unsub: Any = None
 
     @callback
     def async_setup(self) -> None:
@@ -738,15 +758,7 @@ class NotificationDispatcher:
 
         self._unsubs.append(hass.bus.async_listen(PUSH_EVENT, self._on_push_action))
 
-        self._unsubs.append(
-            async_track_time_change(
-                hass,
-                self._on_low_battery_digest,
-                hour=LOW_BATTERY_DIGEST_HOUR,
-                minute=LOW_BATTERY_DIGEST_MINUTE,
-                second=0,
-            )
-        )
+        self.schedule_low_battery_digest()
 
         discovered = _discover_safety_sensors(hass)
         self._smoke_sensors = set(discovered["smoke"])
@@ -802,7 +814,33 @@ class NotificationDispatcher:
 
         _LOGGER.info("Secure Me NotificationDispatcher active")
 
+    def schedule_low_battery_digest(self) -> None:
+        """(Re)register the daily digest at the time saved in the store."""
+        if self._digest_unsub is not None:
+            self._digest_unsub()
+            self._digest_unsub = None
+        store = _get_store(self.hass)
+        value = (
+            store.get_low_battery_digest_time()
+            if store
+            else f"{LOW_BATTERY_DIGEST_HOUR:02d}:{LOW_BATTERY_DIGEST_MINUTE:02d}"
+        )
+        try:
+            hour, minute = parse_digest_time(value)
+        except ValueError:
+            hour, minute = LOW_BATTERY_DIGEST_HOUR, LOW_BATTERY_DIGEST_MINUTE
+        self._digest_unsub = async_track_time_change(
+            self.hass,
+            self._on_low_battery_digest,
+            hour=hour,
+            minute=minute,
+            second=0,
+        )
+
     def async_unload(self) -> None:
+        if self._digest_unsub is not None:
+            self._digest_unsub()
+            self._digest_unsub = None
         for cancels in self._follow_up_cancels.values():
             for cancel in cancels:
                 cancel()
