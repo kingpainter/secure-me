@@ -76,6 +76,7 @@ export const SensorsMixin = (base) => class extends base {
           </button>
         </div>
         <div class="sm-list-row-eid">${s.entity_id}</div>
+        ${s.reason ? `<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:2px">${esc(s.reason)}</div>` : ''}
         ${s.enabled ? `
           <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
             <button class="sm-btn ghost sm ${s.allow_open ? 'active' : ''}"
@@ -127,8 +128,12 @@ export const SensorsMixin = (base) => class extends base {
         <div>
           <div style="font-size:13px;font-weight:400;color:var(--sm-text-secondary)">${esc(s.name)}</div>
           <div style="font-size:10px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace">${s.entity_id}</div>
+          ${s.reason ? `<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:2px">${esc(s.reason)}</div>` : ''}
         </div>
         <span class="badge" style="background:rgba(255,255,255,0.06);color:var(--sm-text-tertiary)">Automatisk skjult</span>
+        <button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;margin-left:8px" data-sensor="${s.entity_id}" title="Aktivér denne sensor">
+          Aktivér
+        </button>
         <button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;margin-left:8px"
                 data-hide-sensor="${s.entity_id}" title="Udeluk denne sensor permanent">
           Exclude

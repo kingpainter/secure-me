@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.2.1"
+# VERSION = "3.3.0"
 import asyncio
 import base64
 import concurrent.futures
@@ -129,6 +129,21 @@ class _MigratableStore(Store[dict[str, Any]]):
                 user_cfg.setdefault("tts_quiet_end", None)
 
         return data
+
+
+_SENSOR_REASONS = {
+    "door": "Perimeter — foreslås til alarmzone",
+    "window": "Perimeter — foreslås til alarmzone",
+    "garage_door": "Perimeter — foreslås til alarmzone",
+    "opening": "Perimeter — foreslås til alarmzone",
+    "motion": "Bevægelse — foreslås til alarmzone",
+    "occupancy": "Bevægelse — foreslås til alarmzone",
+    "vibration": "Vibration — behandles som bevægelse",
+    "smoke": "Livsvigtig — altid aktiv",
+    "gas": "Livsvigtig — altid aktiv",
+    "moisture": "Vand — altid aktiv",
+    "presence": "Tilstedeværelse",
+}
 
 
 class SecureMeStore:
@@ -436,6 +451,7 @@ class SecureMeStore:
                     "auto_bypass_modes": configured.get("auto_bypass_modes", []),
                     "arm_on_close": configured.get("arm_on_close", False),
                     "allow_open": configured.get("allow_open", False),
+                    "reason": self._sensor_reason(device_class, is_env),
                 }
             )
 
@@ -458,6 +474,7 @@ class SecureMeStore:
                     "auto_bypass": False,
                     "auto_bypass_modes": [],
                     "arm_on_close": False,
+                    "reason": "Person — bruges til tilstedeværelse",
                 }
             )
 
@@ -477,24 +494,39 @@ class SecureMeStore:
             if configured.get("excluded", False):
                 continue
             eid_lower = state.entity_id.lower()
-            auto_hidden = any(p in eid_lower for p in _IRRELEVANT_PATTERNS)
+            enabled = configured.get("enabled", False)
+            # Trackers are hidden until enabled (sensor categorisation, part B).
+            # Enabled trackers stay visible, so existing choices are kept.
+            if any(p in eid_lower for p in _IRRELEVANT_PATTERNS):
+                reason = "Ikke til alarm (navnemønster)"
+            else:
+                reason = "Telefon eller tracker — skjult, indtil den aktiveres"
             sensors.append(
                 {
                     "entity_id": state.entity_id,
                     "name": state.attributes.get("friendly_name", state.entity_id),
                     "device_class": "presence",
                     "state": state.state,
-                    "enabled": configured.get("enabled", False),
+                    "enabled": enabled,
                     "sensor_type": "presence",
-                    "auto_hidden": auto_hidden and not configured.get("enabled", False),
+                    "auto_hidden": not enabled,
                     "area": self._get_area_name(state.entity_id),
                     "entry_delay": None,
                     "auto_bypass": False,
                     "auto_bypass_modes": [],
                     "arm_on_close": False,
+                    "reason": reason,
                 }
             )
         return sensors
+
+    def _sensor_reason(self, device_class: str, is_env: bool) -> str:
+        """Short Danish reason shown with each suggested sensor (part B-2)."""
+        if device_class in self._ENV_CLASSES:
+            return _SENSOR_REASONS[device_class]
+        if is_env:
+            return "Miljø — altid aktiv"
+        return _SENSOR_REASONS.get(device_class, "Ukendt type")
 
     def _infer_type(self, device_class: str) -> str:
         """Infer sensor type from device class."""

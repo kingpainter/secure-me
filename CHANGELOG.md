@@ -1,5 +1,17 @@
 # Secure Me - Changelog
 
+## [3.3.0] - 2026-12-19
+
+### Added
+- Sensor suggestions show a short reason, for example "Perimeter — foreslås til alarmzone" or "Livsvigtig — altid aktiv".
+- The hidden section of the Sensors tab has an "Aktivér" button for trackers that should be used as sensors.
+
+### Changed
+- Telefoner og andre device trackers are hidden until they are enabled. Trackers that are already enabled stay visible. Auto-actions use the user's person and tracker entities and are not affected.
+
+### Tests
+- New tests: `test_sensor_discovery_defaults.py`. CI is authoritative.
+
 ## [3.2.1] - 2026-12-18
 
 ### Changed

@@ -1,5 +1,5 @@
 """Diagnostics support for Secure Me."""
-# VERSION = "3.2.1"
+# VERSION = "3.3.0"
 
 from __future__ import annotations
 
