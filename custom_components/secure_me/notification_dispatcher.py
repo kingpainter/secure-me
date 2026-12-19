@@ -28,7 +28,7 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.4.0"
+# VERSION = "3.5.0"
 from __future__ import annotations
 
 import logging
@@ -53,8 +53,6 @@ from .const import (
     EVENT_ALARM_TRIGGERED,
     EVENT_HOME_ALONE_ACTION_1,
     EVENT_HOME_ALONE_ACTION_2,
-    HOME_ALONE_DEFAULT_ACTION_1,
-    HOME_ALONE_DEFAULT_ACTION_2,
     PUSH_EVENT,
 )
 from .notification_texts import standard_text
@@ -561,10 +559,10 @@ async def dispatch_home_alone_door_trigger(
     camera_entity = sensor_cfg.get(CONF_HOME_ALONE_CAMERA)
     speaker_entity = sensor_cfg.get(CONF_HOME_ALONE_SPEAKER)
     action_1_text = sensor_cfg.get(
-        CONF_HOME_ALONE_ACTION_1, HOME_ALONE_DEFAULT_ACTION_1
+        CONF_HOME_ALONE_ACTION_1, standard_text(hass, "home_alone_action_1")
     )
     action_2_text = sensor_cfg.get(
-        CONF_HOME_ALONE_ACTION_2, HOME_ALONE_DEFAULT_ACTION_2
+        CONF_HOME_ALONE_ACTION_2, standard_text(hass, "home_alone_action_2")
     )
 
     title = standard_text(hass, "home_alone_title")
@@ -685,9 +683,13 @@ async def handle_home_alone_quick_response(hass: HomeAssistant, action: str) -> 
         return
 
     if action == EVENT_HOME_ALONE_ACTION_1:
-        message = sensor_cfg.get(CONF_HOME_ALONE_ACTION_1, HOME_ALONE_DEFAULT_ACTION_1)
+        message = sensor_cfg.get(
+            CONF_HOME_ALONE_ACTION_1, standard_text(hass, "home_alone_action_1")
+        )
     elif action == EVENT_HOME_ALONE_ACTION_2:
-        message = sensor_cfg.get(CONF_HOME_ALONE_ACTION_2, HOME_ALONE_DEFAULT_ACTION_2)
+        message = sensor_cfg.get(
+            CONF_HOME_ALONE_ACTION_2, standard_text(hass, "home_alone_action_2")
+        )
     else:
         return
 
@@ -963,13 +965,20 @@ class NotificationDispatcher:
         alert_id = uuid.uuid4().hex[:8]
         ack_actions = [{"action": f"{ACK_ACTION_PREFIX}{alert_id}", "title": "Kvittér"}]
         self._open_alerts[alert_id] = {"sensor": sensor_name}
-        self._schedule_smoke_follow_up(alert_id, title, default_message)
 
         user_notifs = [
             n
             for n in (store.get_notifications().values() if store else [])
             if n.get("trigger") == "smoke"
         ]
+        # Repeats and escalation use the user's own smoke message when one is set,
+        # so the text stays the same across the whole alarm. The first one is used.
+        follow_up_message = (
+            _build_message(user_notifs[0].get("message", default_message), context)
+            if user_notifs
+            else default_message
+        )
+        self._schedule_smoke_follow_up(alert_id, title, follow_up_message)
 
         if user_notifs:
             for notif in user_notifs:

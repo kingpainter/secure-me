@@ -1469,9 +1469,11 @@ class SecureMePanelCore extends HTMLElement {
       inp.addEventListener("input", () => {
         const field = inp.dataset.aaRange;
         if (!this._data.autoActions) this._data.autoActions = {};
-        this._data.autoActions[field] = parseInt(inp.value);
-        // Re-render to update the delay label without losing slider position
-        this._render();
+        const value = parseInt(inp.value);
+        this._data.autoActions[field] = value;
+        // Update only the value text: a full re-render would replace the slider mid-drag.
+        const shown = root.querySelector(`[data-aa-value="${field}"]`);
+        if (shown) shown.textContent = value >= 60 ? `${Math.round(value / 60)} min` : `${value}s`;
       });
     });
 

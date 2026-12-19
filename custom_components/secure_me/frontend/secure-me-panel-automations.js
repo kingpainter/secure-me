@@ -215,7 +215,7 @@ export const AutomationsMixin = (base) => class extends base {
           </div>
           ${aaLockEnabled ? `
             <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til dørene låses")}>Forsinkelse: ${delayLabel(aaLockDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til dørene låses")}>Forsinkelse: <span data-aa-value="auto_lock_delay">${delayLabel(aaLockDelay)}</span></label>
               <input type="range" min="0" max="900" step="30" value="${aaLockDelay}"
                      data-aa-range="auto_lock_delay" ${tip("Ventetid fra den sidste person forlader hjemmet, til dørene låses")}
                      style="flex:1;accent-color:var(--sm-accent)">
@@ -236,7 +236,7 @@ export const AutomationsMixin = (base) => class extends base {
           </div>
           ${aaAlarmEnabled ? `
             <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til alarmen tilkobles")}>Forsinkelse: ${delayLabel(aaAlarmDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til alarmen tilkobles")}>Forsinkelse: <span data-aa-value="auto_alarm_delay">${delayLabel(aaAlarmDelay)}</span></label>
               <input type="range" min="0" max="1800" step="30" value="${aaAlarmDelay}"
                      data-aa-range="auto_alarm_delay" ${tip("Ventetid fra den sidste person forlader hjemmet, til alarmen tilkobles")}
                      style="flex:1;accent-color:var(--sm-accent)">
@@ -257,7 +257,7 @@ export const AutomationsMixin = (base) => class extends base {
           </div>
           ${aaCamEnabled ? `
             <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til kameraerne aktiveres")}>Forsinkelse: ${delayLabel(aaCamDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid fra den sidste person forlader hjemmet, til kameraerne aktiveres")}>Forsinkelse: <span data-aa-value="auto_camera_delay">${delayLabel(aaCamDelay)}</span></label>
               <input type="range" min="0" max="300" step="10" value="${aaCamDelay}"
                      data-aa-range="auto_camera_delay" ${tip("Ventetid fra den sidste person forlader hjemmet, til kameraerne aktiveres")}
                      style="flex:1;accent-color:var(--sm-accent)">
@@ -272,7 +272,7 @@ export const AutomationsMixin = (base) => class extends base {
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
             ${icon("user")}
             <span style="font-size:13px;font-weight:600">Bekræftelse ved ankomst</span>
-            <span style="font-size:11px;color:var(--sm-text-tertiary);margin-left:auto">${delayLabel(aaArrivalDelay)}</span>
+            <span data-aa-value="arrival_confirmation_delay" style="font-size:11px;color:var(--sm-text-tertiary);margin-left:auto">${delayLabel(aaArrivalDelay)}</span>
           </div>
           <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:8px">
             Vent så længe efter en person ankommer, før ventende handlinger annulleres. Forhindrer at GPS-udsving nulstiller timerne.
@@ -287,7 +287,7 @@ export const AutomationsMixin = (base) => class extends base {
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
             ${icon("user")}
             <span style="font-size:13px;font-weight:600">Fastlåst tracker-timeout</span>
-            <span style="font-size:11px;color:var(--sm-text-tertiary);margin-left:auto">${delayLabel(aaStaleTimeout)}</span>
+            <span data-aa-value="stale_tracker_timeout" style="font-size:11px;color:var(--sm-text-tertiary);margin-left:auto">${delayLabel(aaStaleTimeout)}</span>
           </div>
           <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:8px">
             Hvis en persons tracker sidder fast på "ukendt"/"utilgængelig" (fejlende GPS/wifi) i mindst denne tid, mens alle andre er væk, stopper den med at blokere "hjem tomt"-vurderingen. Under denne tid gælder den normale sikre regel: en uafklaret tracker forhindrer auto-arm/lås/kamera.
@@ -329,13 +329,13 @@ export const AutomationsMixin = (base) => class extends base {
           </div>
           ${aaRecheckOnDisarm ? `
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid efter fjern-disarm, før tjekket kører")}>Vent efter disarm: ${delayLabel(aaRecheckDelay)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Ventetid efter fjern-disarm, før tjekket kører")}>Vent efter disarm: <span data-aa-value="recheck_delay">${delayLabel(aaRecheckDelay)}</span></label>
               <input type="range" min="0" max="300" step="15" value="${aaRecheckDelay}"
                      data-aa-range="recheck_delay" ${tip("Ventetid efter fjern-disarm, før tjekket kører")}
                      style="flex:1;accent-color:var(--sm-accent)">
             </div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Hvor længe alle skal have været væk, før tjekket starter timerne igen")}>Min. tomgangstid: ${delayLabel(aaRecheckMinAway)}</label>
+              <label style="font-size:12px;color:var(--sm-text-secondary);white-space:nowrap" ${tip("Hvor længe alle skal have været væk, før tjekket starter timerne igen")}>Min. tomgangstid: <span data-aa-value="recheck_min_away_duration">${delayLabel(aaRecheckMinAway)}</span></label>
               <input type="range" min="0" max="1800" step="60" value="${aaRecheckMinAway}"
                      data-aa-range="recheck_min_away_duration" ${tip("Hvor længe alle skal have været væk, før tjekket starter timerne igen")}
                      style="flex:1;accent-color:var(--sm-accent)">

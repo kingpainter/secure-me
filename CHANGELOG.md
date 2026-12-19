@@ -1,5 +1,15 @@
 # Secure Me - Changelog
 
+## [3.5.0] - 2026-12-19
+
+### Changed
+- Smoke repeats (TTS at 60, 120 and 180 seconds) and the escalation use the user's own smoke notification message when one is set. Without one, the standard text is used.
+- Home Alone quick-response buttons and their default texts follow Home Assistant's language (Danish or English).
+- The auto-action delay sliders update their value while dragged, without redrawing the whole tab.
+
+### Tests
+- CI is authoritative.
+
 ## [3.4.0] - 2026-12-19
 
 ### Added

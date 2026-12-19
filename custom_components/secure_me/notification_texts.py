@@ -26,6 +26,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "home_alone_title": "Home Alone Alert",
         "home_alone_message": "{sensor} was opened.",
         "invalid_service": "Invalid notify service name.",
+        "home_alone_action_1": "Where are you going?",
+        "home_alone_action_2": "Please close the door.",
         "call_failed": "Call failed: {err}",
     },
     "da": {
@@ -44,6 +46,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "home_alone_title": "Home Alone-alarm",
         "home_alone_message": "{sensor} blev åbnet.",
         "invalid_service": "Ugyldigt notify-servicenavn.",
+        "home_alone_action_1": "Hvor skal du hen?",
+        "home_alone_action_2": "Luk venligst døren.",
         "call_failed": "Kald fejlede: {err}",
     },
 }
