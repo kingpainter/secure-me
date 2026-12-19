@@ -434,6 +434,7 @@ class SecureMePanelCore extends HTMLElement {
       ]);
 
     if (uiTexts) this._ui = uiTexts.texts || {};
+    this._refreshShellTexts();
 
     if (sensors) this._data.sensors = sensors.sensors || [];
     if (zones) this._data.zones = zones.zones || {};
@@ -593,6 +594,16 @@ class SecureMePanelCore extends HTMLElement {
   // === Toast notifications (v1.4.3) ===
   // Show ephemeral status messages in the bottom-right toast container.
   // Types: 'success', 'error', 'warning', 'info'. Default: 'info'.
+  // The shell (tab bar) is built once in _buildShell(), which can run before the UI
+  // texts arrive. Re-apply the tab labels here once they are loaded.
+  _refreshShellTexts() {
+    this.shadowRoot?.querySelectorAll(".sm-tab").forEach((btn) => {
+      const tab = TABS.find((t) => t.key === btn.dataset.tab);
+      const label = btn.querySelector(".tab-label");
+      if (tab && label) label.textContent = this._t(tab.label);
+    });
+  }
+
   // UI text in the active language (from get_ui_texts). Falls back to the key.
   _t(key, vars = {}) {
     let text = this._ui?.[key] ?? key;
