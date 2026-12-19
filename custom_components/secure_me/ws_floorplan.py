@@ -384,7 +384,7 @@ async def ws_save_floorplan_image(
     """
     store = _get_store(hass)
     if not store:
-        connection.send_error(msg["id"], "store_not_ready", "Store not initialised")
+        connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
     raw_b64 = msg["image_base64"]
@@ -515,7 +515,7 @@ async def ws_save_floorplan_markers(
     """
     store = _get_store(hass)
     if not store:
-        connection.send_error(msg["id"], "store_not_ready", "Store not initialised")
+        connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
     if "rooms" in msg:
@@ -570,7 +570,7 @@ async def ws_delete_floorplan(
     """Delete the floorplan image from disk and clear the store."""
     store = _get_store(hass)
     if not store:
-        connection.send_error(msg["id"], "store_not_ready", "Store not initialised")
+        connection.send_error(msg["id"], "store_not_ready", "Store not initialized")
         return
 
     _, floorplan_file = _floorplan_paths(hass)

@@ -14,9 +14,9 @@ export const UsersMixin = (base) => class extends base {
 
     return `
       <div class="section-header">
-        <h3 class="section-title">Brugere & Koder</h3>
+        <h3 class="section-title">${this._t("ui_users_and_codes")}</h3>
         <button class="sm-btn primary sm" data-action="add-user">
-          ${icon("plus")} Tilføj bruger
+          ${icon("plus")} ${this._t("ui_add_user")}
         </button>
       </div>
 
@@ -34,21 +34,21 @@ export const UsersMixin = (base) => class extends base {
                   ${u.admin ? '<span class="badge accent" style="margin-left:8px">Admin</span>' : ""}
                 </div>
                 <div style="font-size:12px;color:var(--sm-text-secondary)">
-                  Kode: &#8226;&#8226;&#8226;&#8226;
+                  ${this._t("ui_code_masked")}
                 </div>
                 ${u.person_entity ? `
                   <div style="font-size:11px;color:var(--sm-blue);margin-top:4px">
-                    Sporing: <span style="font-family:'DM Mono',monospace">${u.person_entity.replace("person.","")}</span>
+                    ${this._t("ui_tracking")} <span style="font-family:'DM Mono',monospace">${u.person_entity.replace("person.","")}</span>
                   </div>` : ""}
                 <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px">
                   ${u.notify_service ? `<span class="badge" style="background:var(--sm-blue-dim);color:var(--sm-blue);font-size:10px">${u.notify_service.replace('notify.','')}</span>` : '<span class="badge" style="opacity:0.4;font-size:10px">Ingen push-tjeneste</span>'}
-                  ${u.receive_critical !== false ? '<span class="badge" style="background:var(--sm-red-dim);color:var(--sm-red);font-size:10px">Kritisk</span>' : ''}
-                  ${u.tts_quiet_start != null && u.tts_quiet_end != null ? `<span class="badge" style="background:var(--sm-purple-dim);color:var(--sm-purple);font-size:10px">Stille ${u.tts_quiet_start}-${u.tts_quiet_end}t</span>` : ''}
+                  ${u.receive_critical !== false ? '<span class="badge" style="background:var(--sm-red-dim);color:var(--sm-red);font-size:10px">' + this._t("ui_critical_badge") + '</span>' : ''}
+                  ${u.tts_quiet_start != null && u.tts_quiet_end != null ? `<span class="badge" style="background:var(--sm-purple-dim);color:var(--sm-purple);font-size:10px">${this._t("ui_quiet_badge")} ${u.tts_quiet_start}-${u.tts_quiet_end}t</span>` : ''}
                 </div>
               </div>
             </div>
             <div style="display:flex;gap:6px">
-              <button class="sm-btn default sm" data-edit-user="${id}">${icon("settings")} Rediger</button>
+              <button class="sm-btn default sm" data-edit-user="${id}">${icon("settings")} ${this._t("ui_edit")}</button>
               <button class="sm-btn ghost sm" data-delete-user="${id}">${icon("trash")}</button>
             </div>
           </div>
@@ -62,12 +62,12 @@ export const UsersMixin = (base) => class extends base {
           ${u.person_entity ? `
             <div style="margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--sm-blue-dim);
                         border:1px solid rgba(10,132,255,0.15);display:flex;align-items:center;gap:8px">
-              <span style="color:var(--sm-blue);font-size:13px">Person-tracker tilknyttet</span>
+              <span style="color:var(--sm-blue);font-size:13px">${this._t("ui_person_tracker_linked")}</span>
               <span style="font-size:11px;color:var(--sm-text-secondary);font-family:'DM Mono',monospace;margin-left:auto">${u.person_entity}</span>
             </div>
           ` : ""}
         </div>
-      `).join("") || '<div class="sm-card" style="text-align:center;color:var(--sm-text-secondary)">Ingen brugere oprettet endnu. Klik "Tilføj bruger" for at starte.</div>'}
+      `).join("") || `<div class="sm-card" style="text-align:center;color:var(--sm-text-secondary)">${this._t("ui_no_users")}</div>`}
 
       ${(() => {
         const nfcTags = this._data.nfc_tags || {};
@@ -80,7 +80,7 @@ export const UsersMixin = (base) => class extends base {
                 <div style="font-size:11px;color:var(--sm-text-secondary);font-family:'DM Mono',monospace;margin-top:2px;word-break:break-all">${tagId}</div>
               </div>
               <div style="text-align:right">
-                <span class="badge" style="background:var(--sm-purple);color:white;font-size:11px">${tag.action === "disarm" ? "Fjern alarm" : "Arm Away"}</span>
+                <span class="badge" style="background:var(--sm-purple);color:white;font-size:11px">${tag.action === "disarm" ? this._t("ui_remove_alarm_action") : "Arm Away"}</span>
               </div>
             </div>
           </div>
@@ -99,10 +99,10 @@ export const UsersMixin = (base) => class extends base {
       <div class="info-card info">
         <span style="color:var(--sm-blue)">${icon("nfc")}</span>
         <div style="flex:1">
-          <div class="info-title" style="color:var(--sm-blue)">Importér NFC-tags</div>
-          <div class="info-text">Importér eksisterende NFC-tags fra Home Assistant</div>
+          <div class="info-title" style="color:var(--sm-blue)">${this._t("ui_user_import_nfc_title")}</div>
+          <div class="info-text">${this._t("ui_user_import_nfc_text")}</div>
         </div>
-        <button class="sm-btn default sm" data-action="import-nfc">Importér</button>
+        <button class="sm-btn default sm" data-action="import-nfc">${this._t("ui_user_import_btn")}</button>
       </div>
 
     `;
@@ -111,7 +111,7 @@ export const UsersMixin = (base) => class extends base {
   _renderUserDialog() {
     const temp = this._tempConfig || {};
     const isEdit = !!temp._userId;
-    const title = isEdit ? 'Rediger bruger' : 'Tilføj bruger';
+    const title = isEdit ? this._t("ui_edit_user") : this._t("ui_add_user");
     const services = this._availableServices || [];
 
     // Notification settings with defaults
@@ -141,18 +141,18 @@ export const UsersMixin = (base) => class extends base {
 
         // Name
         '<div class="form-group">' +
-          '<label class="form-label">Brugernavn</label>' +
-          '<input type="text" class="form-input" id="user-name" placeholder="f.eks. Flemming, Lucas" value="' + esc(temp.name || '') + '">' +
+          '<label class="form-label">' + this._t("ui_user_name_label") + '</label>' +
+          '<input type="text" class="form-input" id="user-name" placeholder="' + this._t("ui_user_name_ph") + '" value="' + esc(temp.name || '') + '">' +
         '</div>' +
 
         // Code
         '<div class="form-group">' +
-          '<label class="form-label">' + (isEdit ? 'Ny adgangskode (lad stå tom for at beholde)' : 'Adgangskode (4-6 cifre)') + '</label>' +
-          '<input type="password" class="form-input" id="user-code" placeholder="' + (isEdit ? 'Lad stå tom for at beholde nuværende' : 'f.eks. 1234') + '" maxlength="6" pattern="[0-9]*" inputmode="numeric" value="">' +
+          '<label class="form-label">' + (isEdit ? this._t("ui_new_password") : this._t("ui_password_digits")) + '</label>' +
+          '<input type="password" class="form-input" id="user-code" placeholder="' + (isEdit ? this._t("ui_leave_empty_keep") : this._t("ui_code_example")) + '" maxlength="6" pattern="[0-9]*" inputmode="numeric" value="">' +
         '</div>' +
         '<div class="form-group">' +
-          '<label class="form-label">' + (isEdit ? 'Bekræft ny kode' : 'Bekræft kode') + '</label>' +
-          '<input type="password" class="form-input" id="user-code-confirm" placeholder="' + (isEdit ? 'Lad stå tom for at beholde nuværende' : 'Gentag kode') + '" maxlength="6" pattern="[0-9]*" inputmode="numeric" value="">' +
+          '<label class="form-label">' + (isEdit ? this._t("ui_confirm_new_code") : this._t("ui_confirm_code")) + '</label>' +
+          '<input type="password" class="form-input" id="user-code-confirm" placeholder="' + (isEdit ? this._t("ui_leave_empty_keep") : this._t("ui_repeat_code")) + '" maxlength="6" pattern="[0-9]*" inputmode="numeric" value="">' +
         '</div>' +
 
         // Admin
@@ -162,9 +162,9 @@ export const UsersMixin = (base) => class extends base {
 
         // Person tracker
         '<div class="form-group">' +
-          '<label class="form-label">Tilknyt personsporing (valgfrit)</label>' +
+          '<label class="form-label">' + this._t("ui_user_link_tracker") + '</label>' +
           '<select class="form-select" id="user-person-entity">' +
-            '<option value="">-- Ingen --</option>' +
+            '<option value="">' + this._t("ui_none_option") + '</option>' +
             (this._availablePersons || []).map(p =>
               '<option value="' + p.entity_id + '"' + (temp.person_entity === p.entity_id ? ' selected' : '') + '>' +
                 p.name + ' (' + p.entity_id + ')' +
@@ -177,7 +177,7 @@ export const UsersMixin = (base) => class extends base {
         '<div class="form-group">' +
           '<label class="form-label">Koblet Home Assistant-konto (valgfrit)</label>' +
           '<select class="form-select" id="user-ha-account">' +
-            '<option value="">-- Ingen --</option>' +
+            '<option value="">' + this._t("ui_none_option") + '</option>' +
             (this._availableHaUsers || []).map(u =>
               '<option value="' + u.id + '"' + (temp.ha_user_id === u.id ? ' selected' : '') + '>' +
                 String(u.name || u.id).replace(/&/g, '&amp;').replace(/</g, '&lt;') +
@@ -185,20 +185,20 @@ export const UsersMixin = (base) => class extends base {
             ).join('') +
           '</select>' +
           '<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">' +
-            'Brugeren kan ikke slette sig selv via panelet, så længe kontoen er koblet.' +
+            this._t("ui_cannot_delete_self") +
           '</div>' +
         '</div>' +
 
         // ── Notification Settings ──
         '<div style="border-top:1px solid var(--sm-border);margin:12px 0 8px;padding-top:12px">' +
           '<div style="font-size:13px;font-weight:600;color:var(--sm-text-secondary);margin-bottom:10px">' +
-            icon('bell') + ' Notifikationsindstillinger' +
+            icon('bell') + ' ' + this._t("ui_user_notif_settings") + '' +
           '</div>' +
 
           '<div class="form-group">' +
             '<label class="form-label">Push-notifikationstjeneste</label>' +
             '<select class="form-select" id="user-notify-service">' +
-              '<option value="">-- Ingen (brug notifikationens standard) --</option>' +
+              '<option value="">' + this._t("ui_none_default_option") + '</option>' +
               services.map(s =>
                 '<option value="' + s + '"' + (notifyService === s ? ' selected' : '') + '>' + s + '</option>'
               ).join('') +
@@ -208,9 +208,9 @@ export const UsersMixin = (base) => class extends base {
             '</div>' +
           '</div>' +
 
-          checkRow('user-recv-critical',   'Modtag kritiske alarmer',    recvCritical,   'Udløst / røg / vand / indgangsforsinkelse') +
-          checkRow('user-recv-alerts',      'Modtag systemadvarsler',      recvAlerts,     'Lavt batteri, fejl ved tilkobling') +
-          checkRow('user-recv-own-actions', 'Modtag egne til-/frakoblinger',     recvOwnActions, 'Bekræftelse når du til- eller frakobler') +
+          checkRow('user-recv-critical',   this._t("ui_recv_critical"),    recvCritical,   this._t("ui_recv_critical_hint")) +
+          checkRow('user-recv-alerts',      this._t("ui_recv_alerts"),      recvAlerts,     this._t("ui_recv_alerts_hint")) +
+          checkRow('user-recv-own-actions', this._t("ui_recv_own"),     recvOwnActions, this._t("ui_recv_own_hint")) +
 
           // TTS quiet hours
           '<div style="margin-top:10px">' +
@@ -218,17 +218,17 @@ export const UsersMixin = (base) => class extends base {
             '<div style="display:flex;align-items:center;gap:8px">' +
               '<input type="number" class="form-input" id="user-tts-quiet-start" min="0" max="23" placeholder="22" ' +
                 'value="' + quietStart + '" style="width:70px;text-align:center">' +
-              '<span style="color:var(--sm-text-tertiary)">til</span>' +
+              '<span style="color:var(--sm-text-tertiary)">' + this._t("ui_user_to") + '</span>' +
               '<input type="number" class="form-input" id="user-tts-quiet-end" min="0" max="23" placeholder="7" ' +
                 'value="' + quietEnd + '" style="width:70px;text-align:center">' +
-              '<span style="font-size:11px;color:var(--sm-text-tertiary)">time (0-23). TTS er tavs i denne periode.</span>' +
+              '<span style="font-size:11px;color:var(--sm-text-tertiary)">' + this._t("ui_user_quiet_hour_hint") + '</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
         '<div class="dialog-footer">' +
-          '<button class="btn-dialog cancel" data-action="close-dialog">Annuller</button>' +
-          '<button class="btn-dialog save" data-action="save-user">' + (isEdit ? 'Gem ændringer' : 'Gem bruger') + '</button>' +
+          '<button class="btn-dialog cancel" data-action="close-dialog">' + this._t("ui_cancel") + '</button>' +
+          '<button class="btn-dialog save" data-action="save-user">' + (isEdit ? this._t("ui_save_changes") : this._t("ui_save_user")) + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -268,7 +268,7 @@ export const UsersMixin = (base) => class extends base {
     const ttsQuietStart  = quietStartRaw !== '' && quietStartRaw !== null ? parseInt(quietStartRaw) : null;
     const ttsQuietEnd    = quietEndRaw   !== '' && quietEndRaw   !== null ? parseInt(quietEndRaw)   : null;
 
-    if (!name) { this._toast('Indtast et brugernavn.', 'warning'); return; }
+    if (!name) { this._toast(this._t("ui_user_enter_name"), 'warning'); return; }
 
     const notificationSettings = {
       notify_service:    notifyService,
@@ -281,9 +281,9 @@ export const UsersMixin = (base) => class extends base {
 
     if (isEdit) {
       if (code) {
-        if (code.length < 4) { this._toast('Koden skal være mindst 4 cifre.', 'warning'); return; }
-        if (code !== codeConfirm) { this._toast('Koderne matcher ikke.', 'warning'); return; }
-        if (!/^[0-9]+$/.test(code)) { this._toast('Koden må kun bestå af tal.', 'warning'); return; }
+        if (code.length < 4) { this._toast(this._t("ui_code_min_digits"), 'warning'); return; }
+        if (code !== codeConfirm) { this._toast(this._t("ui_user_codes_mismatch"), 'warning'); return; }
+        if (!/^[0-9]+$/.test(code)) { this._toast(this._t("ui_code_digits_only"), 'warning'); return; }
       }
       const existing = this._data.users[userId] || {};
       const config = {
@@ -301,14 +301,14 @@ export const UsersMixin = (base) => class extends base {
         this._showDialog = null;
         this._tempConfig = null;
         await this._loadData();
-        this._toast('Bruger opdateret', 'success');
+        this._toast(this._t("ui_user_updated"), 'success');
       } else {
-        this._toast('Kunne ikke opdatere bruger: ' + (result?.error || 'Ukendt fejl'), 'error');
+        this._toast('' + this._t("ui_could_not_update_user") + ': ' + (result?.error || this._t("ui_unknown_error")), 'error');
       }
     } else {
-      if (!code || code.length < 4) { this._toast('Koden skal være mindst 4 cifre.', 'warning'); return; }
-      if (code !== codeConfirm) { this._toast('Koderne matcher ikke.', 'warning'); return; }
-      if (!/^[0-9]+$/.test(code)) { this._toast('Koden må kun bestå af tal.', 'warning'); return; }
+      if (!code || code.length < 4) { this._toast(this._t("ui_code_min_digits"), 'warning'); return; }
+      if (code !== codeConfirm) { this._toast(this._t("ui_user_codes_mismatch"), 'warning'); return; }
+      if (!/^[0-9]+$/.test(code)) { this._toast(this._t("ui_code_digits_only"), 'warning'); return; }
 
       const config = {
         name,
@@ -324,34 +324,34 @@ export const UsersMixin = (base) => class extends base {
         this._showDialog = null;
         this._tempConfig = null;
         await this._loadData();
-        this._toast('Bruger gemt!', 'success');
+        this._toast(this._t("ui_user_saved"), 'success');
       } else {
-        this._toast('Kunne ikke gemme bruger: ' + (result?.error || 'Ukendt fejl'), 'error');
+        this._toast('' + this._t("ui_could_not_save_user") + ': ' + (result?.error || this._t("ui_unknown_error")), 'error');
       }
     }
   }
 
   async _deleteUser(userId) {
-    if (!await this._confirm('Denne bruger vil blive fjernet permanent.', 'Slet bruger?')) return;
+    if (!await this._confirm(this._t("ui_delete_user_text"), this._t("ui_delete_user_title"))) return;
     try {
       await this._callWS('delete_user', { user_id: userId });
     } catch (err) {
-      this._toast(err?.message || 'Kunne ikke slette bruger', 'error');
+      this._toast(err?.message || this._t("ui_could_not_delete_user"), 'error');
       return;
     }
-    this._toast('Bruger slettet', 'success');
+    this._toast(this._t("ui_user_deleted"), 'success');
     await this._loadData();
   }
 
   async _showNFCRegisterDialog(userId) {
     if (!userId) {
-      this._toast('Gem brugeren først', 'warning');
+      this._toast(this._t("ui_save_user_first"), 'warning');
       return;
     }
 
     const actions = [
-      { value: 'disarm', label: 'Disarm (lås op)' },
-      { value: 'arm_away', label: 'Arm Away (lås)' }
+      { value: 'disarm', label: this._t("ui_disarm_unlock") },
+      { value: 'arm_away', label: this._t("ui_arm_away_lock") }
     ];
 
     const html = `
@@ -359,12 +359,12 @@ export const UsersMixin = (base) => class extends base {
         <div class="config-dialog" style="max-width:420px">
           <div class="dialog-header">
             <span style="font-size:20px">${icon('nfc')}</span>
-            <div class="dialog-title">Registrer NFC-tag</div>
+            <div class="dialog-title">${this._t("ui_register_nfc_tag")}</div>
             <button class="dialog-close" data-action="close-nfc-dialog">${icon('close')}</button>
           </div>
           
           <div style="padding:16px;border-bottom:1px solid var(--sm-border)">
-            <div style="font-size:12px;color:var(--sm-text-tertiary);margin-bottom:12px">Vælg en handling, og scan derefter tagget med dit iPhone</div>
+            <div style="font-size:12px;color:var(--sm-text-tertiary);margin-bottom:12px">${this._t("ui_nfc_choose_action")}</div>
             <div style="display:flex;gap:8px;flex-direction:column">
               ${actions.map(a => `
                 <button class="nfc-action-btn" data-nfc-action="${a.value}" 
@@ -377,12 +377,12 @@ export const UsersMixin = (base) => class extends base {
           </div>
           
           <div id="nfc-status" style="padding:16px;text-align:center;color:var(--sm-text-tertiary);display:none">
-            <div style="font-size:13px;margin-bottom:12px">Venter på tag scan...</div>
-            <div style="font-size:12px">Hold dit iPhone tæt på tagget</div>
+            <div style="font-size:13px;margin-bottom:12px">${this._t("ui_waiting_tag")}</div>
+            <div style="font-size:12px">${this._t("ui_hold_iphone")}</div>
           </div>
           
           <div class="dialog-footer" id="nfc-footer">
-            <button class="btn-dialog cancel" data-action="close-nfc-dialog">Annuller</button>
+            <button class="btn-dialog cancel" data-action="close-nfc-dialog">${this._t("ui_cancel")}</button>
           </div>
         </div>
       </div>
@@ -406,10 +406,10 @@ export const UsersMixin = (base) => class extends base {
         }
         
         // Ask for tag name
-        const tagName = prompt('Taggets navn (f.eks. "Nøgle, lommebog")', '') || tagId;
+        const tagName = prompt(this._t("ui_tag_name_prompt"), '') || tagId;
         
         // Save the tag
-        const requiresPin = confirm('Kræv PIN-kode ved scanning af dette tag?');
+        const requiresPin = confirm(this._t("ui_require_pin_prompt"));
         const success = await this._callWS('register_nfc_tag', {
           tag_id: tagId,
           user_id: userId,
@@ -426,7 +426,7 @@ export const UsersMixin = (base) => class extends base {
           const userBtn = this.shadowRoot.querySelector('[data-edit-user="' + userId + '"]');
           if (userBtn) userBtn.click();
         } else {
-          this._toast('Fejl ved registrering af tag', 'error');
+          this._toast(this._t("ui_tag_register_error"), 'error');
         }
       });
     });
@@ -469,7 +469,7 @@ export const UsersMixin = (base) => class extends base {
   }
 
   async _deleteNFCTag(userId, tagId) {
-    if (!await this._confirm('Dette NFC-tag vil blive fjernet.', 'Slet tag?')) return;
+    if (!await this._confirm(this._t("ui_delete_tag_text"), this._t("ui_delete_tag_title"))) return;
     
     const success = await this._callWS('delete_nfc_tag', { tag_id: tagId });
     
@@ -480,18 +480,18 @@ export const UsersMixin = (base) => class extends base {
       const userBtn = this.shadowRoot.querySelector('[data-edit-user="' + userId + '"]');
       if (userBtn) userBtn.click();
     } else {
-      this._toast('Fejl ved sletning af tag', 'error');
+      this._toast(this._t("ui_tag_delete_error"), 'error');
     }
   }
 
   async _importNFCTags() {
-    this._toast('Henter eksisterende NFC-tags fra Home Assistant...', 'info');
+    this._toast(this._t("ui_user_fetching_nfc"), 'info');
     
     // Call the WebSocket endpoint to get available HA tags
     const haTags = await this._callWS('get_ha_nfc_tags', {});
     
     if (!haTags || haTags.length === 0) {
-      this._toast('Ingen NFC-tags fundet i Home Assistant', 'info');
+      this._toast(this._t("ui_no_tags_found"), 'info');
       return;
     }
 
@@ -500,7 +500,7 @@ export const UsersMixin = (base) => class extends base {
     const unregisteredTags = haTags.filter(tag => !registeredTags[tag]);
 
     if (unregisteredTags.length === 0) {
-      this._toast('Alle HA tags er allerede registreret', 'info');
+      this._toast(this._t("ui_all_tags_registered"), 'info');
       return;
     }
 
@@ -516,7 +516,7 @@ export const UsersMixin = (base) => class extends base {
           
           <div style="padding:16px;border-bottom:1px solid var(--sm-border);max-height:300px;overflow-y:auto">
             <div style="font-size:12px;color:var(--sm-text-tertiary);margin-bottom:12px">
-              ${unregisteredTags.length} nye tag(s) fundet. Vælg handling for hver tag:
+              ${this._t("ui_new_tags_found", { count: unregisteredTags.length })}
             </div>
             <div id="import-tags-list" style="display:flex;flex-direction:column;gap:8px">
               ${unregisteredTags.map((tagId, idx) => `
@@ -524,14 +524,14 @@ export const UsersMixin = (base) => class extends base {
                   <div style="font-weight:500;color:var(--sm-text);margin-bottom:8px;font-family:'DM Mono';font-size:12px">${tagId}</div>
                   <div style="display:flex;gap:8px;margin-bottom:8px">
                     <select class="import-tag-action" data-tag-id="${tagId}" style="flex:1;padding:6px;border-radius:4px;border:1px solid var(--sm-border);background:var(--sm-bg);color:var(--sm-text)">
-                      <option value="">-- Vælg handling --</option>
+                      <option value="">' + this._t("ui_choose_action_option") + '</option>
                       <option value="disarm">Unlock (Disarm)</option>
                       <option value="arm_away">Arm Away</option>
                     </select>
                   </div>
                   <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sm-text)">
                     <input type="checkbox" class="import-tag-requires-pin" data-tag-id="${tagId}" />
-                    <span>Kræv PIN</span>
+                    <span>' + this._t("ui_require_pin") + '</span>
                   </label>
                 </div>
               `).join('')}
@@ -539,7 +539,7 @@ export const UsersMixin = (base) => class extends base {
           </div>
           
           <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="close-import-dialog">Annuller</button>
+            <button class="btn-dialog cancel" data-action="close-import-dialog">${this._t("ui_cancel")}</button>
             <button class="btn-dialog primary" data-action="do-import-nfc">Importer</button>
           </div>
         </div>
@@ -575,7 +575,7 @@ export const UsersMixin = (base) => class extends base {
         });
 
         if (tagsToImport.length === 0) {
-          this._toast('Vælg mindst én handling', 'warning');
+          this._toast(this._t("ui_pick_one_action"), 'warning');
           return;
         }
 
@@ -593,7 +593,7 @@ export const UsersMixin = (base) => class extends base {
           });
 
           if (!success) {
-            this._toast(`Fejl ved import af ${tagInfo.tag_id}`, 'error');
+            this._toast(this._t("ui_import_tag_error", { tag: tagInfo.tag_id }), 'error');
             return;
           }
         }

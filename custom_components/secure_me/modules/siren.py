@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from ..notification_texts import standard_text
 from .base import AlarmModule
 
 _LOGGER = logging.getLogger(__name__)
@@ -235,7 +236,7 @@ class SirenModule(AlarmModule):
         """Test siren module — brief 2s activation of all entities."""
         results: dict[str, Any] = {
             "success": True,
-            "message": "Siren module test passed",
+            "message": standard_text(self.hass, "siren_test_passed"),
             "warnings": [],
             "details": {
                 "gateway_mac": self.gateway_mac,

@@ -55,6 +55,7 @@ from .const import (
     STORAGE_VERSION_MAJOR,
     STORAGE_VERSION_MINOR,
 )
+from .notification_texts import standard_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,18 +132,18 @@ class _MigratableStore(Store[dict[str, Any]]):
         return data
 
 
-_SENSOR_REASONS = {
-    "door": "Perimeter — foreslås til alarmzone",
-    "window": "Perimeter — foreslås til alarmzone",
-    "garage_door": "Perimeter — foreslås til alarmzone",
-    "opening": "Perimeter — foreslås til alarmzone",
-    "motion": "Bevægelse — foreslås til alarmzone",
-    "occupancy": "Bevægelse — foreslås til alarmzone",
-    "vibration": "Vibration — behandles som bevægelse",
-    "smoke": "Livsvigtig — altid aktiv",
-    "gas": "Livsvigtig — altid aktiv",
-    "moisture": "Vand — altid aktiv",
-    "presence": "Tilstedeværelse",
+_SENSOR_REASON_KEYS = {
+    "door": "reason_perimeter",
+    "window": "reason_perimeter",
+    "garage_door": "reason_perimeter",
+    "opening": "reason_perimeter",
+    "motion": "reason_motion",
+    "occupancy": "reason_motion",
+    "vibration": "reason_vibration",
+    "smoke": "reason_life_safety",
+    "gas": "reason_life_safety",
+    "moisture": "reason_water",
+    "presence": "reason_presence",
 }
 
 
@@ -475,7 +476,7 @@ class SecureMeStore:
                     "auto_bypass": False,
                     "auto_bypass_modes": [],
                     "arm_on_close": False,
-                    "reason": "Person — bruges til tilstedeværelse",
+                    "reason": standard_text(self.hass, "reason_person"),
                 }
             )
 
@@ -499,9 +500,9 @@ class SecureMeStore:
             # Trackers are hidden until enabled (sensor categorisation, part B).
             # Enabled trackers stay visible, so existing choices are kept.
             if any(p in eid_lower for p in _IRRELEVANT_PATTERNS):
-                reason = "Ikke til alarm (navnemønster)"
+                reason = standard_text(self.hass, "reason_tracker_pattern")
             else:
-                reason = "Telefon eller tracker — skjult, indtil den aktiveres"
+                reason = standard_text(self.hass, "reason_tracker_hidden")
             sensors.append(
                 {
                     "entity_id": state.entity_id,
@@ -522,12 +523,13 @@ class SecureMeStore:
         return sensors
 
     def _sensor_reason(self, device_class: str, is_env: bool) -> str:
-        """Short Danish reason shown with each suggested sensor (part B-2)."""
+        """Short reason shown with each suggested sensor (part B-2)."""
         if device_class in self._ENV_CLASSES:
-            return _SENSOR_REASONS[device_class]
+            return standard_text(self.hass, _SENSOR_REASON_KEYS[device_class])
         if is_env:
-            return "Miljø — altid aktiv"
-        return _SENSOR_REASONS.get(device_class, "Ukendt type")
+            return standard_text(self.hass, "reason_environmental")
+        key = _SENSOR_REASON_KEYS.get(device_class, "reason_unknown")
+        return standard_text(self.hass, key)
 
     def _infer_type(self, device_class: str) -> str:
         """Infer sensor type from device class."""

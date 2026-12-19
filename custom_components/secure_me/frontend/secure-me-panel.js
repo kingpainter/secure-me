@@ -111,14 +111,14 @@ class SecureMePanelCore extends HTMLElement {
     if (!pill) return;
     const state = this._alarmState || "disarmed";
     const cd = this._alarmCountdown;  // F-7: was _armingCountdown, which is never set
-    let cls = "disarmed", label = "Deaktiveret";
-    if      (state === "armed_away")       { cls = "armed";    label = "Tilkoblet Borte"; }
-    else if (state === "armed_home")       { cls = "armed";    label = "Tilkoblet Hjemme"; }
-    else if (state === "armed_night")      { cls = "armed";    label = "Tilkoblet Nat"; }
-    else if (state === "armed_vacation")   { cls = "armed";    label = "Tilkoblet Ferie"; }
-    else if (state === "armed_home_alone") { cls = "armed";    label = "Alene"; }
-    else if (state === "arming")         { cls = "arming";   label = cd > 0 ? `Tilkobler ${cd}s` : "Tilkobler"; }
-    else if (state === "pending")        { cls = "pending";  label = cd > 0 ? `Indgang ${cd}s` : "Afventer"; }
+    let cls = "disarmed", label = this._t("ui_arm_state_disarmed");
+    if      (state === "armed_away")       { cls = "armed";    label = this._t("ui_arm_state_armed_away"); }
+    else if (state === "armed_home")       { cls = "armed";    label = this._t("ui_arm_state_armed_home"); }
+    else if (state === "armed_night")      { cls = "armed";    label = this._t("ui_arm_state_armed_night"); }
+    else if (state === "armed_vacation")   { cls = "armed";    label = this._t("ui_arm_state_armed_vacation"); }
+    else if (state === "armed_home_alone") { cls = "armed";    label = this._t("ui_arm_state_armed_home_alone"); }
+    else if (state === "arming")         { cls = "arming";   label = cd > 0 ? this._t("ui_arming_countdown", { seconds: cd }) : this._t("ui_arm_state_arming"); }
+    else if (state === "pending")        { cls = "pending";  label = cd > 0 ? this._t("ui_entry_countdown", { seconds: cd }) : this._t("ui_arm_state_pending"); }
     else if (state === "triggered") {
       cls = "triggered";
       const tb = this._alarmTriggeredBy;
@@ -126,7 +126,7 @@ class SecureMePanelCore extends HTMLElement {
         const tbName = this._hass?.states?.[tb]?.attributes?.friendly_name || tb.split('.').pop().replace(/_/g,' ');
         label = tbName.length > 22 ? tbName.slice(0,20) + '...' : tbName;
       } else {
-        label = "Triggered";
+        label = this._t("ui_arm_state_triggered");
       }
     }
     pill.className = "sm-header-pill " + cls;
@@ -333,7 +333,7 @@ class SecureMePanelCore extends HTMLElement {
   // === Web Socket Helpers ===
 
   // === Web Socket Helpers ===
-  async _promptForPIN(message = "Indtast PIN-kode:") {
+  async _promptForPIN(message = this._t("ui_enter_pin")) {
     return new Promise((resolve) => {
       const pin = prompt(message, "");
       resolve(pin || null);
@@ -418,7 +418,7 @@ class SecureMePanelCore extends HTMLElement {
     // PERF: Split into two phases.
     // Phase 1 — fast: 7 essential calls needed to render any tab immediately.
     // Phase 2 — lazy: health + test results are only needed on the Testing tab.
-    const [sensors, zones, users, modules, notifications, automations, state, fakePresence, speakerProfiles, nfcTags] =
+    const [sensors, zones, users, modules, notifications, automations, state, fakePresence, speakerProfiles, nfcTags, uiTexts] =
       await Promise.all([
         this._callWS("get_sensors"),
         this._callWS("get_zones"),
@@ -430,7 +430,10 @@ class SecureMePanelCore extends HTMLElement {
         this._callWS("get_fake_presence"),
         this._callWS("get_speaker_profiles"),
         this._callWS("get_nfc_tags"),
+        this._callWS("get_ui_texts"),
       ]);
+
+    if (uiTexts) this._ui = uiTexts.texts || {};
 
     if (sensors) this._data.sensors = sensors.sensors || [];
     if (zones) this._data.zones = zones.zones || {};
@@ -516,7 +519,7 @@ class SecureMePanelCore extends HTMLElement {
           </div>
           <div class="sm-header-pill disarmed" id="shell-status-pill">
             <span class="pill-dot"></span>
-            <span id="shell-status-text">Deaktiveret</span>
+            <span id="shell-status-text">${this._t("ui_arm_state_disarmed")}</span>
           </div>
           <div id="shell-open-badge" style="display:none;align-items:center;
                padding:4px 10px;border-radius:16px;font-size:11px;font-weight:600;
@@ -528,7 +531,7 @@ class SecureMePanelCore extends HTMLElement {
             <button class="sm-tab ${this._activeTab === t.key ? "active" : ""}"
                     data-tab="${t.key}">
               <span class="nav-icon">${icon(t.icon)}</span>
-              <span class="tab-label">${t.label}</span>
+              <span class="tab-label">${this._t(t.label)}</span>
               ${t.badge ? `<span style="font-size:9px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.08);color:var(--sm-text-tertiary)">${t.badge}</span>` : ""}
             </button>
           `).join("")}
@@ -590,6 +593,13 @@ class SecureMePanelCore extends HTMLElement {
   // === Toast notifications (v1.4.3) ===
   // Show ephemeral status messages in the bottom-right toast container.
   // Types: 'success', 'error', 'warning', 'info'. Default: 'info'.
+  // UI text in the active language (from get_ui_texts). Falls back to the key.
+  _t(key, vars = {}) {
+    let text = this._ui?.[key] ?? key;
+    for (const [name, value] of Object.entries(vars)) text = text.replaceAll(`{${name}}`, String(value));
+    return text;
+  }
+
   _toast(message, type = "info") {
     const root = this.shadowRoot;
     if (!root) return;
@@ -612,7 +622,7 @@ class SecureMePanelCore extends HTMLElement {
   // Returns Promise<boolean>. Renders a styled overlay with OK/Cancel
   // buttons; resolves true on OK, false on Cancel or backdrop click.
   // Replaces window.confirm() which is blocking and unstyled.
-  _confirm(message, title = "Bekræft") {
+  _confirm(message, title = this._t("ui_confirm")) {
     return new Promise((resolve) => {
       const root = this.shadowRoot;
       if (!root) { resolve(false); return; }
@@ -645,7 +655,7 @@ class SecureMePanelCore extends HTMLElement {
 
       const cancelBtn = document.createElement("button");
       cancelBtn.className = "sm-btn ghost";
-      cancelBtn.textContent = "Annuller";
+      cancelBtn.textContent = this._t("ui_cancel");
       cancelBtn.style.cssText = "padding:8px 16px;";
 
       const okBtn = document.createElement("button");
@@ -775,7 +785,7 @@ class SecureMePanelCore extends HTMLElement {
     if (!this._data.sensors || !this._data.zones) {
       return `
         <div style="padding:0 0 16px">
-          <div class="section-header"><h3 class="section-title">Indlæser...</h3></div>
+          <div class="section-header"><h3 class="section-title">${this._t("ui_loading")}</h3></div>
           ${[1,2,3].map(() => `
             <div class="sm-card" style="margin-bottom:10px;height:72px" class="sm-skeleton">
               <div class="sm-skeleton" style="height:72px;border-radius:8px"></div>
@@ -1120,7 +1130,7 @@ class SecureMePanelCore extends HTMLElement {
         // speaker cannot be unticked. Tick it back and say why.
         if (checked.length === 0) {
           cb.checked = true;
-          this._toast("Vælg mindst én højtaler, eller slå tale fra", "error");
+          this._toast(this._t("ui_pick_speaker"), "error");
           return;
         }
         if (this._tempConfig) {
@@ -1205,7 +1215,7 @@ class SecureMePanelCore extends HTMLElement {
           ? allEntities.filter(e => e.name.toLowerCase().includes(search) || e.entity_id.toLowerCase().includes(search)).slice(0, 25)
           : domainEntities;
         const currentVal = sel.value;
-        sel.innerHTML = '<option value="">-- Vælg entitet --</option>' +
+        sel.innerHTML = `<option value="">${this._t("ui_select_entity")}</option>` +
           filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === currentVal ? 'selected' : ''}>${esc(e.name)} (${e.entity_id})</option>`).join('') +
           (!filtered.find(e => e.entity_id === currentVal) && currentVal ? `<option value="${esc(currentVal)}" selected>${esc(currentVal)}</option>` : '');
       });
@@ -1326,12 +1336,12 @@ class SecureMePanelCore extends HTMLElement {
     root.querySelectorAll("[data-delete-sched]").forEach(btn => {
       btn.addEventListener("click", async () => {
         const id = btn.dataset.deleteSched;
-        const name = this._data.scheduledTests[id]?.name || 'denne tidsplan';
-        if (!await this._confirm('Fjern "' + name + '"?', 'Slet tidsplan')) return;
+        const name = this._data.scheduledTests[id]?.name || this._t("ui_this_schedule");
+        if (!await this._confirm(this._t("ui_remove_named", { name }), this._t("ui_delete_schedule"))) return;
         await this._callWS('delete_scheduled_test', { test_id: id });
         await this._loadTestingData();
         this._render();
-        this._toast('Tidsplan fjernet', 'success');
+        this._toast(this._t("ui_schedule_removed"), 'success');
       });
     });
 
@@ -1339,12 +1349,12 @@ class SecureMePanelCore extends HTMLElement {
       btn.addEventListener("click", async () => {
         const id = btn.dataset.runSched;
         const name = this._data.scheduledTests[id]?.name || 'test';
-        this._toast('Kører "' + name + '"...', 'info');
+        this._toast(this._t("ui_running_named", { name }), 'info');
         const result = await this._callWS('run_scheduled_test_now', { test_id: id });
         await this._loadTestingData();
         this._render();
         const overall = result?.result?.overall || 'unknown';
-        this._toast('"' + name + '" fuldført: ' + overall.toUpperCase(), overall === 'pass' ? 'success' : 'error');
+        this._toast(this._t("ui_finished_named", { name, result: overall.toUpperCase() }), overall === 'pass' ? 'success' : 'error');
       });
     });
 
@@ -1433,11 +1443,11 @@ class SecureMePanelCore extends HTMLElement {
       btn.addEventListener("click", async () => {
         const entityId = btn.dataset.hideSensor;
         if (!await this._confirm(
-          'Denne sensor vil blive skjult fra panelet. Du kan gendanne den ved at redigere Secure Me-konfigurationen.',
-          'Skjul sensor?'
+          this._t("ui_hide_sensor_text"),
+          this._t("ui_hide_sensor_title")
         )) return;
         await this._callWS('hide_sensor', { entity_id: entityId, hidden: true });
-        this._toast('Sensor skjult', 'success');
+        this._toast(this._t("ui_sensor_hidden"), 'success');
         await this._loadData();
       });
     });
@@ -1447,11 +1457,11 @@ class SecureMePanelCore extends HTMLElement {
       btn.addEventListener("click", async () => {
         const entityId = btn.dataset.unmarkEnv;
         if (!await this._confirm(
-          'Dette vil fjerne miljøklassificeringen og skjule sensoren. Den vil ikke længere udløse alarmnotifikationer.',
-          'Fjern miljøsensor?'
+          this._t("ui_remove_env_text"),
+          this._t("ui_remove_env_title")
         )) return;
         await this._callWS('unmark_environmental', { entity_id: entityId });
-        this._toast('Miljøsensor fjernet', 'success');
+        this._toast(this._t("ui_env_removed"), 'success');
         await this._loadData();
       });
     });
@@ -1485,9 +1495,9 @@ class SecureMePanelCore extends HTMLElement {
       btn.addEventListener("click", async () => {
         const result = await this._callWS('save_auto_actions', { config: this._data.autoActions || {} });
         if (result && result.success) {
-          this._toast('Auto-handlinger gemt', 'success');
+          this._toast(this._t("ui_auto_actions_saved"), 'success');
         } else {
-          this._toast('Kunne ikke gemme', 'error');
+          this._toast(this._t("ui_could_not_save"), 'error');
         }
       });
     });
@@ -1500,10 +1510,10 @@ class SecureMePanelCore extends HTMLElement {
         const result = await this._callWS("save_low_battery_digest_time", { time: value });
         if (result && result.success) {
           this._data.digestTime = value;
-          this._toast("Tidspunkt for batteri-oversigt gemt", "success");
+          this._toast(this._t("ui_digest_time_saved"), "success");
           this._render();
         } else {
-          this._toast("Kunne ikke gemme tidspunktet (brug HH:MM)", "error");
+          this._toast(this._t("ui_could_not_save_time"), "error");
         }
       });
     });
@@ -1529,7 +1539,7 @@ class SecureMePanelCore extends HTMLElement {
             // Keep legacy fakePresence bool in sync for Sensors tab badge
             this._data.fakePresence = this._data.fakePresenceV2.active || false;
           } else {
-            this._toast('Kunne ikke opdatere Fake Presence', 'error');
+            this._toast(this._t("ui_could_not_update_fp"), 'error');
             // Revert
             this._data.fakePresenceV2[field] = !next;
           }
@@ -1546,9 +1556,9 @@ class SecureMePanelCore extends HTMLElement {
         const result = await this._callWS('save_fake_presence_v2', { config: this._data.fakePresenceV2 || {} });
         if (result && result.success) {
           this._data.fakePresence = (this._data.fakePresenceV2 || {}).active || false;
-          this._toast('Fake Presence gemt', 'success');
+          this._toast(this._t("ui_fp_saved"), 'success');
         } else {
-          this._toast('Kunne ikke gemme', 'error');
+          this._toast(this._t("ui_could_not_save"), 'error');
         }
       });
     });
@@ -1656,7 +1666,7 @@ class SecureMePanelCore extends HTMLElement {
       const userTags = userId ? Object.entries(this._data.nfc_tags).filter(([_, cfg]) => cfg.user_id === userId) : [];
       
       if (userTags.length === 0) {
-        nfcList.innerHTML = '<div style="color:var(--sm-text-tertiary);font-size:12px;padding:8px">Ingen NFC-tags registreret</div>';
+        nfcList.innerHTML = `<div style="color:var(--sm-text-tertiary);font-size:12px;padding:8px">${this._t("ui_no_nfc_tags")}</div>`;
       } else {
         nfcList.innerHTML = userTags.map(([tagId, cfg]) => `
           <div class="nfc-tag" style="padding:10px;display:flex;justify-content:space-between;align-items:center">
@@ -1665,7 +1675,7 @@ class SecureMePanelCore extends HTMLElement {
               <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono';margin-top:4px">${esc(tagId)}</div>
               <div style="font-size:11px;color:var(--sm-accent);margin-top:2px">${cfg.action === 'disarm' ? 'Disarm' : 'Arm Away'}</div>
             </div>
-            <button class="sm-btn small danger" data-delete-nfc-tag="${esc(tagId)}" style="padding:6px 10px;font-size:12px">Slet</button>
+            <button class="sm-btn small danger" data-delete-nfc-tag="${esc(tagId)}" style="padding:6px 10px;font-size:12px">${this._t("ui_delete")}</button>
           </div>
         `).join('');
         

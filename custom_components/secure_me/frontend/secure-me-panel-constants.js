@@ -8,23 +8,23 @@
 
 // === Tab Definitions ===
 export const TABS = [
-  { key: "sensors", label: "Sensorer", icon: "sensor" },
-  { key: "zones", label: "Zoner", icon: "zone" },
-  { key: "users", label: "Brugere", icon: "user" },
-  { key: "modules", label: "Moduler", icon: "module" },
-  { key: "floorplan", label: "Etageplan", icon: "map" },
-  { key: "automations", label: "Handlinger", icon: "bell" },
-  { key: "testing", label: "Test", icon: "flask" },
-  { key: "special", label: "Special", icon: "shield" },
+  { key: "sensors", label: "ui_tab_sensors", icon: "sensor" },
+  { key: "zones", label: "ui_tab_zones", icon: "zone" },
+  { key: "users", label: "ui_tab_users", icon: "user" },
+  { key: "modules", label: "ui_tab_modules", icon: "module" },
+  { key: "floorplan", label: "ui_tab_floorplan", icon: "map" },
+  { key: "automations", label: "ui_tab_automations", icon: "bell" },
+  { key: "testing", label: "ui_tab_testing", icon: "flask" },
+  { key: "special", label: "ui_tab_special", icon: "shield" },
 ];
 
 // Module definitions
 export const MODULE_DEFS = {
-  camera: { name: "Kamera", icon: "camera", desc: "POE-styring & optagelse", color: "var(--sm-blue)", domain: "camera" },
-  lock: { name: "Lås", icon: "lock", desc: "Smart låsestyring med automatisk gentagelse", color: "var(--sm-accent)", domain: "lock" },
-  lights: { name: "Lys", icon: "bulb", desc: "Automatisk lys & alarmblink", color: "var(--sm-warning)", domain: "light" },
-  siren: { name: "Sirene", icon: "siren", desc: "Alarmlyd med failsafe", color: "var(--sm-danger)", domain: "siren" },
-  tts: { name: "TTS", icon: "speaker", desc: "Danske talebeskeder", color: "var(--sm-purple)", domain: "tts" },
+  camera: { name: "ui_def_camera", icon: "camera", desc: "ui_def_camera_desc", color: "var(--sm-blue)", domain: "camera" },
+  lock: { name: "ui_def_lock", icon: "lock", desc: "ui_def_lock_desc", color: "var(--sm-accent)", domain: "lock" },
+  lights: { name: "ui_def_lights", icon: "bulb", desc: "ui_def_lights_desc", color: "var(--sm-warning)", domain: "light" },
+  siren: { name: "ui_def_siren", icon: "siren", desc: "ui_def_siren_desc", color: "var(--sm-danger)", domain: "siren" },
+  tts: { name: "ui_def_tts", icon: "speaker", desc: "ui_def_tts_desc", color: "var(--sm-purple)", domain: "tts" },
 };
 
 
@@ -50,14 +50,14 @@ export const MODULE_LIST_SPECS = {
     addAction: "add-camera",
     removeAction: "remove-camera",
     saveAction: "save-camera-config",
-    title: "Konfiguration af kameramodul",
-    addLabel: "Tilføj kamera",
-    emptyHtml: '<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">Ingen kameraer konfigureret. Klik "Tilføj kamera" for at starte.</div>',
+    title: "ui_ms_camera_title",
+    addLabel: "ui_ms_camera_add",
+    emptyHtml: "ui_ms_camera_empty",
     listStyle: "",
     newRow: () => ({ id: Date.now(), entity_id: "", poe_port: "", recording_mode: "continuous" }),
     coerce: {},
-    invalidMsg: "Vælg en kamera-entitet for alle kameraer før du gemmer.",
-    successMsg: "Kamerakonfiguration gemt! Aktiv med det samme.",
+    invalidMsg: "ui_ms_camera_invalid",
+    successMsg: "ui_ms_camera_saved",
     toPayload: (rows) => ({
       enabled: true,
       cameras: rows.map((c) => ({
@@ -79,13 +79,13 @@ export const MODULE_LIST_SPECS = {
     addAction: "add-lock",
     removeAction: "remove-lock",
     saveAction: "save-lock-config",
-    title: "Konfiguration af låsemodul",
-    addLabel: "Tilføj lås",
+    title: "ui_ms_lock_title",
+    addLabel: "ui_ms_lock_add",
     listStyle: "display:flex;flex-direction:column;gap:12px;",
     newRow: () => ({ id: Date.now(), entity_id: "", lock_on_arm: true, unlock_on_disarm: false, retry_attempts: 3, retry_delay: 5 }),
     coerce: { lock_on_arm: toBool, unlock_on_disarm: toBool, retry_attempts: toInt, retry_delay: toInt },
-    invalidMsg: "Vælg en entitet for alle låse.",
-    successMsg: "Låsekonfiguration gemt! Aktiv med det samme.",
+    invalidMsg: "ui_ms_lock_invalid",
+    successMsg: "ui_ms_lock_saved",
     toPayload: (rows) => ({
       enabled: true,
       locks: rows.map((l) => ({
@@ -99,8 +99,8 @@ export const MODULE_LIST_SPECS = {
     renderRow: "_renderLockRow",
     info: {
       domain: "lock",
-      found: (n) => `Fandt ${n} låse-entitet(er) i Home Assistant`,
-      missing: "Ingen låse-entiteter fundet. Brug manuel søgning nedenfor for at tilføje en entitet.",
+      found: "ui_ms_lock_found",
+      missing: "ui_ms_lock_missing",
     },
     search: { attr: "data-lock-search", prop: "lockSearch", idAttr: "data-lock-id", domain: "lock", reset: true },
   },
@@ -113,14 +113,14 @@ export const MODULE_LIST_SPECS = {
     addAction: "add-siren",
     removeAction: "remove-siren",
     saveAction: "save-siren-config",
-    title: "Konfiguration af sirenemodul",
-    addLabel: "Tilføj sirene",
-    emptyHtml: '<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">Ingen sirener konfigureret.</div>',
+    title: "ui_ms_siren_title",
+    addLabel: "ui_ms_siren_add",
+    emptyHtml: "ui_ms_siren_empty",
     listStyle: "",
     newRow: () => ({ id: Date.now(), entity_id: "", pattern: "continuous", duration: 300, volume: 100 }),
     coerce: { duration: toInt, volume: toInt },
-    invalidMsg: "Vælg en sirene-entitet for alle sirener før du gemmer.",
-    successMsg: "Sirenekonfiguration gemt! Aktiv med det samme.",
+    invalidMsg: "ui_ms_siren_invalid",
+    successMsg: "ui_ms_siren_saved",
     toPayload: (rows) => ({
       enabled: true,
       sirens: rows.map((s) => ({

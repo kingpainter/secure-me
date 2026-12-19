@@ -21,24 +21,24 @@ const SMI = {
 };
 
 const STATE_CFG = {
-  disarmed:         { label: "Deaktiveret",       color: "#10b981", glow: "rgba(16,185,129,0.4)",   pulse: false },
-  arming:           { label: "Tilkobles",          color: "#f59e0b", glow: "rgba(245,158,11,0.4)",   pulse: true  },
-  armed_away:       { label: "Tilkoblet — Borte",  color: "#ef4444", glow: "rgba(239,68,68,0.45)",   pulse: false },
-  armed_home:       { label: "Tilkoblet — Hjemme", color: "#3b82f6", glow: "rgba(59,130,246,0.4)",   pulse: false },
-  armed_night:      { label: "Tilkoblet — Nat",    color: "#6366f1", glow: "rgba(99,102,241,0.4)",   pulse: false },
-  armed_vacation:   { label: "Tilkoblet — Ferie",  color: "#8b5cf6", glow: "rgba(139,92,246,0.4)",   pulse: false },
-  armed_home_alone: { label: "Tilkoblet — Alene",  color: "#10b981", glow: "rgba(16,185,129,0.4)",   pulse: false },
-  pending:          { label: "Afventer indgang",   color: "#f97316", glow: "rgba(249,115,22,0.45)",  pulse: true  },
-  triggered:        { label: "ALARM UDLOST",       color: "#ef4444", glow: "rgba(239,68,68,0.6)",    pulse: true  },
-  armed_custom_bypass: { label: "Tilkoblet — Alene",  color: "#10b981", glow: "rgba(16,185,129,0.4)",   pulse: false },
-  unknown:          { label: "Henter status...",   color: "#64748b", glow: "rgba(100,116,139,0.2)",  pulse: false },
+  disarmed:         { label: "ui_card_state_disarmed",       color: "#10b981", glow: "rgba(16,185,129,0.4)",   pulse: false },
+  arming:           { label: "ui_card_state_arming",           color: "#f59e0b", glow: "rgba(245,158,11,0.4)",   pulse: true  },
+  armed_away:       { label: "ui_card_state_armed_away",   color: "#ef4444", glow: "rgba(239,68,68,0.45)",   pulse: false },
+  armed_home:       { label: "ui_card_state_armed_home",   color: "#3b82f6", glow: "rgba(59,130,246,0.4)",   pulse: false },
+  armed_night:      { label: "ui_card_state_armed_night",   color: "#6366f1", glow: "rgba(99,102,241,0.4)",   pulse: false },
+  armed_vacation:   { label: "ui_card_state_armed_vacation",   color: "#8b5cf6", glow: "rgba(139,92,246,0.4)",   pulse: false },
+  armed_home_alone: { label: "ui_card_state_armed_home_alone",  color: "#10b981", glow: "rgba(16,185,129,0.4)",   pulse: false },
+  pending:          { label: "ui_card_state_pending",   color: "#f97316", glow: "rgba(249,115,22,0.45)",  pulse: true  },
+  triggered:        { label: "ui_card_state_triggered",       color: "#ef4444", glow: "rgba(239,68,68,0.6)",    pulse: true  },
+  armed_custom_bypass: { label: "ui_card_state_armed_home_alone",  color: "#10b981", glow: "rgba(16,185,129,0.4)",   pulse: false },
+  unknown:          { label: "ui_card_state_unknown",   color: "#64748b", glow: "rgba(100,116,139,0.2)",  pulse: false },
 };
 
 // v1.5.0: short label + icon per arm mode, used by the dedicated "arming"
 // countdown view (see _renderArming()) to show what's being armed into.
 const _MODE_LABEL = {
-  armed_away: "Borte", armed_home: "Hjemme", armed_night: "Nat",
-  armed_vacation: "Ferie", armed_home_alone: "Alene",
+  armed_away: "ui_card_mode_away", armed_home: "ui_card_mode_home", armed_night: "ui_card_mode_night",
+  armed_vacation: "ui_card_mode_vacation", armed_home_alone: "ui_card_mode_alone",
 };
 const _MODE_ICON = {
   armed_away: SMI.lock, armed_home: SMI.home, armed_night: SMI.moon,
@@ -136,13 +136,21 @@ class SecureMeAlarmCard extends HTMLElement {
     }
   }
 
+  _t(key, vars = {}) {
+    let out = this._ui?.[key] ?? key;
+    for (const [k, v] of Object.entries(vars)) out = out.replace(`{${k}}`, v);
+    return out;
+  }
+
   async _loadDynamic() {
     try {
-      const [msgRes, modRes, fpRes] = await Promise.all([
+      const [msgRes, modRes, fpRes, uiRes] = await Promise.all([
         this._hass.callWS({ type: "secure_me/get_home_alone_messages" }),
         this._hass.callWS({ type: "secure_me/get_modules" }),
         this._hass.callWS({ type: "secure_me/get_floorplan" }).catch(() => null),
+        this._hass.callWS({ type: "secure_me/get_ui_texts" }).catch(() => null),
       ]);
+      if (uiRes) this._ui = uiRes.texts || {};
       // Floorplan
       if (fpRes) {
         this._floorplan = {
@@ -652,7 +660,7 @@ class SecureMeAlarmCard extends HTMLElement {
             </div>
             <div class="status-meta">
               <div class="status-eyebrow">Secure Me</div>
-              <div class="status-text" id="sm-stxt">Henter...</div>
+              <div class="status-text" id="sm-stxt">Loading...</div>
             </div>
           </div>
         </div>
@@ -696,7 +704,7 @@ class SecureMeAlarmCard extends HTMLElement {
       }
       stxt.style.color = cfg.color;
       stxt.className = "status-text" + (state === "triggered" ? " blink" : "");
-      stxt.innerHTML = _smEsc(cfg.label) + cdBadge;
+      stxt.innerHTML = _smEsc(this._t(cfg.label)) + cdBadge;
     }
 
     // Body
@@ -726,20 +734,20 @@ class SecureMeAlarmCard extends HTMLElement {
   // the entity's extra_state_attributes; this was just never wired up here.
   _renderArming() {
     const modeMap = {
-      armed_away:       { icon: SMI.lock,  label: "Borte"  },
-      armed_home:       { icon: SMI.home,  label: "Hjemme" },
-      armed_night:      { icon: SMI.moon,  label: "Nat"    },
-      armed_vacation:   { icon: SMI.plane, label: "Ferie"  },
-      armed_home_alone: { icon: SMI.users, label: "Alene"  },
+      armed_away:       { icon: SMI.lock,  label: this._t("ui_card_mode_away")  },
+      armed_home:       { icon: SMI.home,  label: this._t("ui_card_mode_home") },
+      armed_night:      { icon: SMI.moon,  label: this._t("ui_card_mode_night")    },
+      armed_vacation:   { icon: SMI.plane, label: this._t("ui_card_mode_vacation")  },
+      armed_home_alone: { icon: SMI.users, label: this._t("ui_card_mode_alone")  },
     };
     const target = modeMap[this._attr("target_mode")] || { icon: SMI.lock, label: "" };
     const secs = this._localCountdown != null ? this._localCountdown : 0;
 
     return `<div class="arming-view">
       <div class="arming-countdown">${secs}s</div>
-      <div class="arming-target">${target.icon} Tilkobler ${_smEsc(target.label)}…</div>
+      <div class="arming-target">${target.icon} ${_smEsc(this._t("ui_card_arming_target", { mode: target.label }))}</div>
       <div class="arming-actions">
-        <button class="arming-btn skip" data-sm-skip="1">${SMI.skip} Spring over</button>
+        <button class="arming-btn skip" data-sm-skip="1">${SMI.skip} ${this._t("ui_card_skip")}</button>
         <button class="arming-btn cancel" data-sm-arm="disarm">${SMI.unlock} Fortryd</button>
       </div>
     </div>`;
@@ -911,12 +919,12 @@ class SecureMeAlarmCard extends HTMLElement {
     const labels     = this._buildFloorplanLabels(fp);
 
     return `<div>
-      <div class="sec-label">Floorplan — Live</div>
+      <div class="sec-label">${this._t("ui_card_fp_live")}</div>
       <div class="fp-card">
         <div id="sm-fp-canvas" style="position:relative;width:100%;
               padding-bottom:${(aspectRatio * 100).toFixed(2)}%;
               background:#111;overflow:hidden;border-radius:10px">
-          <img src="${_smEsc(url)}" alt="Floorplan" draggable="false"
+          <img src="${_smEsc(url)}" alt="${this._t("ui_card_floorplan")}" draggable="false"
                style="position:absolute;inset:0;width:100%;height:100%;
                       object-fit:contain;pointer-events:none">
           <svg viewBox="0 0 ${VW} ${VH}"
@@ -975,12 +983,12 @@ class SecureMeAlarmCard extends HTMLElement {
 
   _renderArmGrid(state, showHA) {
     const modes = [
-      { action: "arm_away",       icon: SMI.lock,  label: "Borte",  c: "#ef4444" },
-      { action: "arm_home",       icon: SMI.home,  label: "Hjemme", c: "#3b82f6" },
-      { action: "arm_night",      icon: SMI.moon,  label: "Nat",    c: "#6366f1" },
-      { action: "arm_vacation",   icon: SMI.plane, label: "Ferie",  c: "#8b5cf6" },
+      { action: "arm_away",       icon: SMI.lock,  label: this._t("ui_card_mode_away"),  c: "#ef4444" },
+      { action: "arm_home",       icon: SMI.home,  label: this._t("ui_card_mode_home"), c: "#3b82f6" },
+      { action: "arm_night",      icon: SMI.moon,  label: this._t("ui_card_mode_night"),    c: "#6366f1" },
+      { action: "arm_vacation",   icon: SMI.plane, label: this._t("ui_card_mode_vacation"),  c: "#8b5cf6" },
     ];
-    if (showHA) modes.push({ action: "arm_home_alone", icon: SMI.users, label: "Alene", c: "#10b981" });
+    if (showHA) modes.push({ action: "arm_home_alone", icon: SMI.users, label: this._t("ui_card_mode_alone"), c: "#10b981" });
 
     const btns = modes.map(m => {
       const active = state === `armed_${m.action.replace("arm_","")}`;
@@ -993,7 +1001,7 @@ class SecureMeAlarmCard extends HTMLElement {
     }).join("");
 
     return `<div>
-      <div class="sec-label">Tilkobl alarm</div>
+      <div class="sec-label">${this._t("ui_card_arm_alarm")}</div>
       <div class="arm-grid">${btns}</div>
     </div>`;
   }
@@ -1005,7 +1013,7 @@ class SecureMeAlarmCard extends HTMLElement {
       const unavail  = !st || ["unavailable","unknown"].includes(st.state);
       const c        = unavail ? "#475569" : isLocked ? "#ef4444" : "#10b981";
       const bg       = unavail ? "rgba(71,85,105,0.12)" : isLocked ? "rgba(239,68,68,0.1)" : "rgba(16,185,129,0.1)";
-      const stLabel  = unavail ? "Utilgængelig" : isLocked ? "Låst" : "Ulåst";
+      const stLabel  = unavail ? this._t("ui_card_unavailable") : isLocked ? this._t("ui_card_locked") : this._t("ui_card_unlocked");
 
       return `<div class="lock-row">
         <div class="lock-icon-wrap" style="background:${bg};color:${c}">
@@ -1019,19 +1027,19 @@ class SecureMeAlarmCard extends HTMLElement {
           <button class="lock-action-btn btn-open"
                   data-sm-lock="${l.entity_id}" data-sm-lock-action="unlock"
                   ${unavail || !isLocked ? "disabled" : ""}>
-            ${SMI.unlock} Lås op
+            ${SMI.unlock} ${this._t("ui_card_unlock")}
           </button>
           <button class="lock-action-btn btn-close"
                   data-sm-lock="${l.entity_id}" data-sm-lock-action="lock"
                   ${unavail || isLocked ? "disabled" : ""}>
-            ${SMI.lock} Lås
+            ${SMI.lock} ${this._t("ui_card_lock")}
           </button>
         </div>
       </div>`;
     }).join("");
 
     return `<div>
-      <div class="sec-label">Låse</div>
+      <div class="sec-label">${this._t("ui_card_locks")}</div>
       ${rows}
     </div>`;
   }
@@ -1044,7 +1052,7 @@ class SecureMeAlarmCard extends HTMLElement {
       </button>`).join("");
 
     return `<div>
-      <div class="sec-label">Hurtigbeskeder</div>
+      <div class="sec-label">${this._t("ui_card_quick_messages")}</div>
       <div class="tts-list">${btns}</div>
       ${this._ttsError ? `<div class="tts-err">${_smEsc(this._ttsError)}</div>` : ""}
     </div>`;
@@ -1055,13 +1063,13 @@ class SecureMeAlarmCard extends HTMLElement {
       `<div class="pin-dot${i < this._pinValue.length ? " filled" : ""}"></div>`
     ).join("");
     const modeLabel = {
-      disarm: "Kode for at deaktivere",
-      arm_away: "Kode for at tilkoble",
-      arm_home: "Kode for at tilkoble",
-      arm_night: "Kode for at tilkoble",
-      arm_vacation: "Kode for at tilkoble",
-      arm_home_alone: "Kode for at tilkoble",
-    }[this._pinMode] || "Indtast kode";
+      disarm: this._t("ui_card_pin_disarm"),
+      arm_away: this._t("ui_card_pin_arm"),
+      arm_home: this._t("ui_card_pin_arm"),
+      arm_night: this._t("ui_card_pin_arm"),
+      arm_vacation: this._t("ui_card_pin_arm"),
+      arm_home_alone: this._t("ui_card_pin_arm"),
+    }[this._pinMode] || this._t("ui_card_pin_enter");
 
     return `<div class="pin-wrap">
       <div class="pin-title">${SMI.key} ${_smEsc(modeLabel)}</div>
@@ -1075,7 +1083,7 @@ class SecureMeAlarmCard extends HTMLElement {
         <button class="pin-key" data-sm-pin="0">0</button>
         <button class="pin-key ok" data-sm-pin="ok">OK</button>
       </div>
-      <button class="pin-cancel" data-sm-pin="cancel">Annuller</button>
+      <button class="pin-cancel" data-sm-pin="cancel">${this._t("ui_cancel")}</button>
     </div>`;
   }
 
@@ -1147,7 +1155,7 @@ class SecureMeAlarmCard extends HTMLElement {
     } catch {
       // Re-open the PIN screen so the error is visible and the user can retry.
       this._pinMode = action;
-      this._pinError = this._state() === "unknown" ? "Alarm ikke fundet" : "Forkert kode";
+      this._pinError = this._state() === "unknown" ? this._t("ui_card_alarm_not_found") : this._t("ui_card_wrong_code");
     }
     this._update(true);
   }
@@ -1194,7 +1202,7 @@ class SecureMeAlarmCard extends HTMLElement {
         ...(speakers?.length ? { speaker_ids: speakers } : {}),
       });
     } catch {
-      this._ttsError = "TTS fejlede — er TTS-modulet aktiveret?";
+      this._ttsError = this._t("ui_card_tts_failed");
     } finally {
       this._ttsSending = null; this._update(true);
     }

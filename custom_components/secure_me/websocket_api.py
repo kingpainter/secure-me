@@ -99,6 +99,7 @@ from .ws_sensors import (
     ws_save_zone,
     ws_unmark_environmental,
 )
+from .ws_ui import ws_get_ui_texts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -171,6 +172,7 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
     _register(ws_test_tts)
     # v1.2.0: sensor groups (anti-masking)
     _register(ws_get_sensor_groups)
+    _register(ws_get_ui_texts)
     _register(ws_save_sensor_group)
     _register(ws_delete_sensor_group)
     _register(ws_get_automations)

@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .. import admin_alerts
+from ..notification_texts import standard_text
 from .base import AlarmModule
 
 _LOGGER = logging.getLogger(__name__)
@@ -148,7 +149,7 @@ class LockModule(AlarmModule):
         """
         results: dict[str, Any] = {
             "success": True,
-            "message": "Lock module test passed",
+            "message": standard_text(self.hass, "lock_test_passed"),
             "warnings": [],
             "details": {
                 "locks": [],

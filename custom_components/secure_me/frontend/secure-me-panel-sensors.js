@@ -38,7 +38,7 @@ export const SensorsMixin = (base) => class extends base {
     const enabled       = normalSensors.filter(s => s.enabled && !s.auto_hidden);
     const disabled      = normalSensors.filter(s => !s.enabled && !s.auto_hidden);
     const autoHidden    = normalSensors.filter(s => s.auto_hidden);
-    const typeLabels    = { contact: "Kontakt", motion: "Bevægelse", presence: "Tilstedeværelse", environmental: "Miljø" };
+    const typeLabels    = { contact: this._t("ui_type_contact"), motion: this._t("ui_type_motion"), presence: this._t("ui_type_presence"), environmental: this._t("ui_type_environmental") };
 
     // v1.5.0: group by HA area/room (falls back to 'Andet' when unassigned).
     // Areas sorted alphabetically (da locale); 'Andet' is always pushed last
@@ -68,7 +68,7 @@ export const SensorsMixin = (base) => class extends base {
           <span class="sm-list-row-name">${esc(s.name)}</span>
           <span class="badge ${s.sensor_type}" style="flex-shrink:0">${typeLabels[s.sensor_type] || s.sensor_type}</span>
           ${!s.enabled ? `<button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;color:var(--sm-danger);flex-shrink:0"
-                  data-hide-sensor="${s.entity_id}" title="Skjul denne sensor">${icon("trash")}</button>` : ''}
+                  data-hide-sensor="${s.entity_id}" title="${this._t("ui_hide_sensor_tip")}">${icon("trash")}</button>` : ''}
           <button class="sm-checkbox ${s.enabled ? "checked" : ""}"
                   data-sensor="${s.entity_id}"
                   style="flex-shrink:0">
@@ -81,11 +81,11 @@ export const SensorsMixin = (base) => class extends base {
           <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
             <button class="sm-btn ghost sm ${s.allow_open ? 'active' : ''}"
                     data-allow-open="${s.entity_id}"
-                    title="Tillad åben: sensor ignoreres ved tilkobling (permanent bypass)"
+                    title="${this._t("ui_allow_open_tip")}"
                     style="padding:3px 8px;font-size:11px;${s.allow_open ? 'color:var(--sm-warning,#f59e0b);border-color:var(--sm-warning,#f59e0b)' : 'color:var(--sm-text-tertiary)'}">
-              ${icon("unlock")} Allow Open
+              ${icon("unlock")} ${this._t("ui_allow_open")}
             </button>
-            ${s.allow_open ? `<span style="font-size:11px;color:var(--sm-warning,#f59e0b)">Altid bypassed ved arming</span>` : ''}
+            ${s.allow_open ? `<span style="font-size:11px;color:var(--sm-warning,#f59e0b)">${this._t("ui_always_bypassed")}</span>` : ''}
           </div>
         ` : ''}
       </div>
@@ -99,7 +99,7 @@ export const SensorsMixin = (base) => class extends base {
         <div class="sm-area-group">
           <div style="padding:6px 16px;font-size:11px;font-weight:600;color:var(--sm-text-tertiary);
                       text-transform:uppercase;letter-spacing:0.3px;background:rgba(255,255,255,0.02)">
-            ${area}
+            ${area === "Andet" ? this._t("ui_other_area") : area}
           </div>
           ${areaSensors.map(s => renderSensorRow(s)).join("")}
         </div>
@@ -113,10 +113,10 @@ export const SensorsMixin = (base) => class extends base {
         <div style="font-size:11px;color:var(--sm-text-tertiary);font-family:'DM Mono',monospace;
                     overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.entity_id}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:2px">
-          <span class="badge environmental">Krævet</span>
+          <span class="badge environmental">${this._t("ui_required")}</span>
           <button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;color:var(--sm-text-tertiary)"
-                  data-unmark-env="${s.entity_id}" title="Fjern forkert miljøklassificering">
-            Fjern
+                  data-unmark-env="${s.entity_id}" title="${this._t("ui_unmark_env_tip")}">
+            ${this._t("ui_remove")}
           </button>
         </div>
       </div>
@@ -131,12 +131,12 @@ export const SensorsMixin = (base) => class extends base {
           ${s.reason ? `<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:2px">${esc(s.reason)}</div>` : ''}
         </div>
         <span class="badge" style="background:rgba(255,255,255,0.06);color:var(--sm-text-tertiary)">Automatisk skjult</span>
-        <button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;margin-left:8px" data-sensor="${s.entity_id}" title="Aktivér denne sensor">
-          Aktivér
+        <button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;margin-left:8px" data-sensor="${s.entity_id}" title="${this._t("ui_activate_sensor_tip")}">
+          ${this._t("ui_activate")}
         </button>
         <button class="sm-btn ghost sm" style="padding:4px 8px;font-size:11px;margin-left:8px"
-                data-hide-sensor="${s.entity_id}" title="Udeluk denne sensor permanent">
-          Exclude
+                data-hide-sensor="${s.entity_id}" title="${this._t("ui_exclude_tip")}">
+          ${this._t("ui_exclude")}
         </button>
       </div>
     `;
@@ -144,10 +144,10 @@ export const SensorsMixin = (base) => class extends base {
     const __html = `
       <div class="section-header">
         <div>
-          <h3 class="section-title">Tilgængelige sensorer</h3>
-          <p class="section-subtitle">${enabled.length} af ${normalSensors.filter(s=>!s.auto_hidden).length} almindelige sensorer aktive</p>
+          <h3 class="section-title">${this._t("ui_available_sensors")}</h3>
+          <p class="section-subtitle">${this._t("ui_sensors_active_of", { enabled: enabled.length, total: normalSensors.filter(s=>!s.auto_hidden).length })}</p>
         </div>
-        <span class="badge accent">${enabled.length} aktive</span>
+        <span class="badge accent">${this._t("ui_active_count", { count: enabled.length })}</span>
       </div>
 
       ${envSensors.length > 0 ? `
@@ -158,7 +158,7 @@ export const SensorsMixin = (base) => class extends base {
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%">
               <span style="display:flex;align-items:center;gap:6px;color:var(--sm-danger)">
                 ${icon("warn")}
-                <span style="font-weight:500">Miljøsensorer &mdash; Altid aktive (${envSensors.length})</span>
+                <span style="font-weight:500">${this._t("ui_env_sensors_title", { count: envSensors.length })}</span>
               </span>
               <span class="chevron">${icon("chevron")}</span>
             </div>
@@ -167,7 +167,7 @@ export const SensorsMixin = (base) => class extends base {
                 ${envSensors.map(s => `<span style="font-size:11px;color:var(--sm-text-secondary);background:rgba(255,59,48,0.10);border:1px solid rgba(255,59,48,0.18);border-radius:4px;padding:1px 6px">${esc(s.name)}</span>`).join("")}
               </div>
             ` : `
-              <span style="font-size:11px;color:var(--sm-text-secondary);padding-left:2px">Notifikationer kan ikke deaktiveres</span>
+              <span style="font-size:11px;color:var(--sm-text-secondary);padding-left:2px">${this._t("ui_notifications_cannot_disable")}</span>
             `}
           </div>
           <div class="collapsible-body ${this._envExpanded ? 'expanded' : ''}">
@@ -179,16 +179,16 @@ export const SensorsMixin = (base) => class extends base {
       <div class="sensor-two-col">
         <div class="sm-card no-pad" style="overflow:hidden">
           <div class="sm-list-header" style="display:flex;justify-content:space-between;align-items:center">
-            <span>Aktive (${enabled.length})</span><span>Type / Til</span>
+            <span>${this._t("ui_active_list", { count: enabled.length })}</span><span>${this._t("ui_type_on")}</span>
           </div>
-          ${renderAreaGroup(groupByArea(enabled), "Ingen sensorer aktiveret endnu.")}
+          ${renderAreaGroup(groupByArea(enabled), this._t("ui_no_active_sensors"))}
         </div>
 
         <div class="sm-card no-pad" style="overflow:hidden">
           <div class="sm-list-header" style="display:flex;justify-content:space-between;align-items:center">
-            <span>Inaktive (${disabled.length})</span><span>Type / Til</span>
+            <span>${this._t("ui_inactive_list", { count: disabled.length })}</span><span>${this._t("ui_type_on")}</span>
           </div>
-          ${renderAreaGroup(groupByArea(disabled), "Alle sensorer er aktive.")}
+          ${renderAreaGroup(groupByArea(disabled), this._t("ui_all_sensors_active"))}
         </div>
       </div>
 
@@ -198,7 +198,7 @@ export const SensorsMixin = (base) => class extends base {
                data-action="toggle-hidden-sensors"
                style="padding:12px 16px;margin:0">
             <span style="font-size:12px;color:var(--sm-text-secondary)">
-              ${autoHidden.length} automatisk skjulte irrelevante sensorer (netværksenheder, TV'er osv.)
+              ${this._t("ui_auto_hidden", { count: autoHidden.length })}
             </span>
             <span class="chevron">${icon("chevron")}</span>
           </div>
@@ -211,10 +211,10 @@ export const SensorsMixin = (base) => class extends base {
       <div class="info-card warning" style="margin-top:16px">
         <span style="color:var(--sm-warning);display:flex;align-items:center">${icon("warn")}</span>
         <div>
-          <div class="info-title" style="color:var(--sm-warning)">Minimumskrav</div>
+          <div class="info-title" style="color:var(--sm-warning)">${this._t("ui_minimum_requirements")}</div>
           <div class="info-text">
-            Alarmen kræver mindst 1 kontaktsensor OG 1 bevægelsessensor aktiveret for at kunne tilkobles.
-            Tilstedeværelsessensorer er valgfrie, men anbefales.
+            ${this._t("ui_min_requirement_text")}
+            ${this._t("ui_presence_optional")}
           </div>
         </div>
       </div>
@@ -229,10 +229,10 @@ export const SensorsMixin = (base) => class extends base {
     if (configuredSensors.length === 0) {
       return `
         <div class="section-header">
-          <h3 class="section-title">Sensorstatus</h3>
+          <h3 class="section-title">${this._t("ui_sensor_status")}</h3>
         </div>
         <div class="sm-card" style="text-align:center;padding:24px;color:var(--sm-text-tertiary)">
-          Ingen sensorer konfigureret.
+          ${this._t("ui_no_sensors_configured")}
         </div>
       `;
     }
@@ -273,7 +273,7 @@ export const SensorsMixin = (base) => class extends base {
 
     return `
       <div class="section-header">
-        <h3 class="section-title">Sensorstatus</h3>
+        <h3 class="section-title">${this._t("ui_sensor_status")}</h3>
         <span class="badge ${offline > 0 ? 'perimeter' : 'accent'}">${online}/${sensorStatuses.length} online</span>
       </div>
 
@@ -285,7 +285,7 @@ export const SensorsMixin = (base) => class extends base {
                  data-action="toggle-sensor-status-hidden"
                  style="padding:12px 16px;margin:0">
               <span style="font-size:12px;color:var(--sm-text-secondary)">
-                ${hidden.length} flere sensor${hidden.length > 1 ? 'er' : ''}
+                ${hidden.length > 1 ? this._t("ui_more_sensors_plural", { count: hidden.length }) : this._t("ui_more_sensors_one", { count: hidden.length })}
               </span>
               <span class="chevron">${icon("chevron")}</span>
             </div>
@@ -302,10 +302,10 @@ export const SensorsMixin = (base) => class extends base {
     if (!batteries || batteries.length === 0) {
       return `
         <div class="section-header">
-          <h3 class="section-title">Batterioversigt</h3>
+          <h3 class="section-title">${this._t("ui_battery_overview")}</h3>
         </div>
         <div class="sm-card" style="text-align:center;padding:32px;color:var(--sm-text-tertiary)">
-          Ingen batterisensorer fundet.
+          ${this._t("ui_no_battery_sensors")}
         </div>
       `;
     }
@@ -356,8 +356,8 @@ export const SensorsMixin = (base) => class extends base {
 
     return `
       <div class="section-header">
-        <h3 class="section-title">Batterioversigt</h3>
-        <span class="badge accent">${batteries.length} sporet</span>
+        <h3 class="section-title">${this._t("ui_battery_overview")}</h3>
+        <span class="badge accent">${this._t("ui_tracked_count", { count: batteries.length })}</span>
       </div>
 
       <div class="sm-card" style="padding:0;overflow:hidden">
@@ -368,7 +368,7 @@ export const SensorsMixin = (base) => class extends base {
                  data-action="toggle-battery-ok"
                  style="padding:12px 16px;margin:0">
               <span style="font-size:12px;color:var(--sm-text-secondary)">
-                ${hiddenBat.length} flere batterier
+                ${this._t("ui_more_batteries", { count: hiddenBat.length })}
               </span>
               <span class="chevron">${icon("chevron")}</span>
             </div>

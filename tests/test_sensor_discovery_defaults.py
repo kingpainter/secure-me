@@ -37,7 +37,7 @@ class TestTrackerDiscovery:
         tracker = _by_id(store)["device_tracker.phone_flemming"]
         assert tracker["auto_hidden"] is True
         assert tracker["enabled"] is False
-        assert "skjult" in tracker["reason"]
+        assert "hidden until enabled" in tracker["reason"]
 
     def test_enabled_tracker_stays_visible(self):
         store = _store(
@@ -52,7 +52,7 @@ class TestTrackerDiscovery:
         store = _store([_State("device_tracker.unifi_ap_kitchen", "home")])
         tracker = _by_id(store)["device_tracker.unifi_ap_kitchen"]
         assert tracker["auto_hidden"] is True
-        assert "navnemønster" in tracker["reason"]
+        assert "name pattern" in tracker["reason"]
 
     def test_excluded_tracker_is_not_listed(self):
         store = _store(
@@ -76,7 +76,7 @@ class TestExistingSensorsUnchanged:
         assert door["enabled"] is True
         assert door["sensor_type"] == "contact"
         assert door["is_environmental"] is False
-        assert door["reason"] == "Perimeter — foreslås til alarmzone"
+        assert door["reason"] == "Perimeter — suggested for alarm zone"
 
     def test_smoke_sensor_stays_environmental_and_always_on(self):
         store = _store(
@@ -86,7 +86,7 @@ class TestExistingSensorsUnchanged:
         assert smoke["is_environmental"] is True
         assert smoke["enabled"] is True
         assert smoke["sensor_type"] == "environmental"
-        assert smoke["reason"] == "Livsvigtig — altid aktiv"
+        assert smoke["reason"] == "Life safety — always active"
 
     def test_unmarked_environmental_sensor_is_not_forced_on(self):
         store = _store(
@@ -102,5 +102,5 @@ class TestExistingSensorsUnchanged:
             [_State("person.flemming", "home", {"friendly_name": "Flemming"})]
         )
         person = _by_id(store)["person.flemming"]
-        assert person["reason"] == "Person — bruges til tilstedeværelse"
+        assert person["reason"] == "Person — used for presence"
         assert person["enabled"] is False

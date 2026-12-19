@@ -42,13 +42,13 @@ export const LightsMixin = (base) => class extends base {
   }
 
   async _doSaveLightsConfig() {
-    if (this._tempConfig.entities.length === 0) { this._toast('Tilføj mindst ét lys-entitet.', 'warning'); return; }
+    if (this._tempConfig.entities.length === 0) { this._toast(this._t("ui_lgt_min_entity"), 'warning'); return; }
     const config = { enabled: true, entities: this._tempConfig.entities, steady_entities: this._tempConfig.steady_entities || [], arm_action: this._tempConfig.arm_action, disarm_action: this._tempConfig.disarm_action, trigger_flash: this._tempConfig.trigger_flash, flash_pattern: this._tempConfig.flash_pattern, flash_duration: this._tempConfig.flash_duration };
     const result = await this._callWS('save_module', { module_id: 'lights', config });
     if (result && result.success !== false) {
       this._showDialog = null; this._tempConfig = null; await this._loadData();
-      this._toast('Lyskonfiguration gemt! Aktiv med det samme.', 'success');
-    } else { this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error'); }
+      this._toast(this._t("ui_lgt_saved"), 'success');
+    } else { this._toast(this._t("ui_lgt_could_not_save") + (result?.error || this._t("ui_unknown_error")), 'error'); }
   }
 
   _renderLightPicker(pickerId, available, accentColor) {
@@ -62,14 +62,14 @@ export const LightsMixin = (base) => class extends base {
     ).join('');
     return `
       <div style="position:relative;margin-top:6px;">
-        <input data-lp-search="${pickerId}" type="text" placeholder="Søg lys..." autocomplete="off"
+        <input data-lp-search="${pickerId}" type="text" placeholder="${this._t("ui_lgt_search")}" autocomplete="off"
           style="width:100%;padding:7px 10px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px 6px 0 0;color:var(--sm-text,#fff);font-size:12px;box-sizing:border-box;outline:none;">
         <div data-lp-list="${pickerId}"
           style="max-height:160px;overflow-y:auto;background:rgba(28,28,30,0.98);border:1px solid var(--sm-border,#444);border-top:none;border-radius:0 0 6px 6px;padding:2px 0;">
-          ${rows || '<span style="display:block;padding:8px 10px;font-size:12px;color:var(--sm-text-tertiary);">Ingen lys tilgængelige</span>'}
+          ${rows || '<span style="display:block;padding:8px 10px;font-size:12px;color:var(--sm-text-tertiary);">' + this._t("ui_lgt_none_available") + '</span>'}
         </div>
         <div style="display:flex;justify-content:flex-end;margin-top:5px;">
-          <button data-lp-add="${pickerId}" style="padding:5px 14px;background:${accentColor}22;border:1px solid ${accentColor}66;border-radius:6px;color:${accentColor};font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">Tilføj valgte</button>
+          <button data-lp-add="${pickerId}" style="padding:5px 14px;background:${accentColor}22;border:1px solid ${accentColor}66;border-radius:6px;color:${accentColor};font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">${this._t("ui_lgt_add_selected")}</button>
         </div>
       </div>`;
   }
@@ -89,24 +89,24 @@ export const LightsMixin = (base) => class extends base {
       <div class="config-dialog-overlay">
         <div class="config-dialog">
           <div class="dialog-header">
-            <div class="dialog-title">Konfiguration af lysmodul</div>
+            <div class="dialog-title">${this._t("ui_lgt_title")}</div>
             <button class="dialog-close" data-action="close-dialog">${icon("close")}</button>
           </div>
 
           <!-- ARM / DISARM behaviour -->
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
             <div>
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Når tilkoblet</label>
+              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">${this._t("ui_lgt_when_armed")}</label>
               <select data-lights-field="arm_action" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                <option value="turn_off" ${this._tempConfig?.arm_action==='turn_off'?'selected':''}>Sluk</option>
-                <option value="leave" ${this._tempConfig?.arm_action==='leave'?'selected':''}>Lad være som den er</option>
+                <option value="turn_off" ${this._tempConfig?.arm_action==='turn_off'?'selected':''}>${this._t("ui_lgt_turn_off")}</option>
+                <option value="leave" ${this._tempConfig?.arm_action==='leave'?'selected':''}>${this._t("ui_lgt_leave")}</option>
               </select>
             </div>
             <div>
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Når frakoblet</label>
+              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">${this._t("ui_lgt_when_disarmed")}</label>
               <select data-lights-field="disarm_action" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                <option value="restore" ${this._tempConfig?.disarm_action==='restore'?'selected':''}>Gendan forrige</option>
-                <option value="turn_on" ${this._tempConfig?.disarm_action==='turn_on'?'selected':''}>Tænd</option>
+                <option value="restore" ${this._tempConfig?.disarm_action==='restore'?'selected':''}>${this._t("ui_lgt_restore")}</option>
+                <option value="turn_on" ${this._tempConfig?.disarm_action==='turn_on'?'selected':''}>${this._t("ui_lgt_turn_on")}</option>
               </select>
             </div>
           </div>
@@ -115,18 +115,18 @@ export const LightsMixin = (base) => class extends base {
           <div style="${sectionBox}">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
               <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:13px;font-weight:500;color:var(--sm-text,#fff);">Blink lys ved alarm</span>
+                <span style="font-size:13px;font-weight:500;color:var(--sm-text,#fff);">${this._t("ui_lgt_flash_on_alarm")}</span>
                 <span style="font-size:11px;color:var(--sm-text-secondary);">(red / blue)</span>
               </div>
               <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
                 <input type="checkbox" data-lights-field="trigger_flash" ${this._tempConfig?.trigger_flash?'checked':''} style="width:16px;height:16px;cursor:pointer;">
-                <span style="font-size:12px;color:var(--sm-text-secondary);">Aktiveret</span>
+                <span style="font-size:12px;color:var(--sm-text-secondary);">${this._t("ui_lgt_enabled")}</span>
               </label>
             </div>
 
             <div style="min-height:36px;padding:6px;background:rgba(255,255,255,0.04);border:1px solid var(--sm-border,#333);border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
               ${selected.length === 0
-                ? '<span style="color:#666;font-size:12px;padding:4px 6px;">Ingen blinklys valgt</span>'
+                ? '<span style="color:#666;font-size:12px;padding:4px 6px;">' + this._t("ui_lgt_no_flash") + '</span>'
                 : selected.map(eid => {
                     const e = domainLights.find(l => l.entity_id === eid);
                     return `<span style="${chipStyle('#ff9f0a')}">${e?.name || eid}<button data-action="remove-light" data-entity="${eid}" style="background:none;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0;margin-left:4px;" title="Remove">&#x2715;</button></span>`;
@@ -138,15 +138,15 @@ export const LightsMixin = (base) => class extends base {
             ${this._tempConfig?.trigger_flash ? `
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
               <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Blinkmønster</label>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">${this._t("ui_lgt_flash_pattern")}</label>
                 <select data-lights-field="flash_pattern" style="width:100%;padding:7px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                  <option value="rapid" ${this._tempConfig?.flash_pattern==='rapid'?'selected':''}>Hurtig</option>
-                  <option value="slow" ${this._tempConfig?.flash_pattern==='slow'?'selected':''}>Langsom</option>
-                  <option value="intermittent" ${this._tempConfig?.flash_pattern==='intermittent'?'selected':''}>Periodisk</option>
+                  <option value="rapid" ${this._tempConfig?.flash_pattern==='rapid'?'selected':''}>${this._t("ui_lgt_rapid")}</option>
+                  <option value="slow" ${this._tempConfig?.flash_pattern==='slow'?'selected':''}>${this._t("ui_lgt_slow")}</option>
+                  <option value="intermittent" ${this._tempConfig?.flash_pattern==='intermittent'?'selected':''}>${this._t("ui_lgt_periodic")}</option>
                 </select>
               </div>
               <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Varighed (sekunder)</label>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">${this._t("ui_duration_seconds")}</label>
                 <input type="number" min="5" max="300" data-lights-field="flash_duration" value="${this._tempConfig?.flash_duration||30}" style="width:100%;padding:7px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
               </div>
             </div>` : ''}
@@ -155,13 +155,13 @@ export const LightsMixin = (base) => class extends base {
           <!-- SECTION 2: Steady white lights -->
           <div style="${sectionBox}">
             <div style="margin-bottom:10px;">
-              <span style="font-size:13px;font-weight:500;color:var(--sm-text,#fff);">Konstant hvidt lys ved alarm</span>
+              <span style="font-size:13px;font-weight:500;color:var(--sm-text,#fff);">${this._t("ui_lgt_steady_on_alarm")}</span>
               <div style="font-size:11px;color:var(--sm-text-secondary);margin-top:2px;">Turns on immediately at 100% white brightness. No flashing.</div>
             </div>
 
             <div style="min-height:36px;padding:6px;background:rgba(255,255,255,0.04);border:1px solid var(--sm-border,#333);border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
               ${steadySelected.length === 0
-                ? '<span style="color:#666;font-size:12px;padding:4px 6px;">Intet konstant lys valgt</span>'
+                ? '<span style="color:#666;font-size:12px;padding:4px 6px;">' + this._t("ui_lgt_no_steady") + '</span>'
                 : steadySelected.map(eid => {
                     const e = domainLights.find(l => l.entity_id === eid);
                     return `<span style="${chipStyle('#64d2ff')}">${e?.name || eid}<button data-action="remove-steady-light" data-entity="${eid}" style="background:none;border:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0;margin-left:4px;" title="Remove">&#x2715;</button></span>`;
@@ -172,13 +172,13 @@ export const LightsMixin = (base) => class extends base {
           </div>
 
           <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
+            <button class="btn-dialog cancel" data-action="cancel-dialog">${this._t("ui_cancel")}</button>
             <button class="sm-btn ghost-outlined" data-action="quick-test-lights"
                     ${this._lightsTestRunning ? 'disabled' : ''}
                     style="font-size:12px;padding:6px 12px;display:flex;align-items:center;gap:5px">
-              ${icon("bulb")} ${this._lightsTestRunning ? 'Tester...' : 'Test blink'}
+              ${icon("bulb")} ${this._lightsTestRunning ? this._t("ui_lgt_testing") : this._t("ui_lgt_test_blink")}
             </button>
-            <button class="btn-dialog save" data-action="save-lights-config">Gem konfiguration</button>
+            <button class="btn-dialog save" data-action="save-lights-config">${this._t("ui_mod_save_config")}</button>
           </div>
         </div>
       </div>

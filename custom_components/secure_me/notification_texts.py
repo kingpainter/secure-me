@@ -26,6 +26,11 @@ _TEXTS: dict[str, dict[str, str]] = {
 }
 
 
+def ui_texts(hass: Any) -> dict[str, str]:
+    """Return the panel's texts (keys starting with ui_) in the active language."""
+    return {k: v for k, v in _TEXTS[_language(hass)].items() if k.startswith("ui_")}
+
+
 def _language(hass: Any) -> str:
     """Return 'da' or 'en' from hass.config.language; anything unknown is English."""
     language = getattr(getattr(hass, "config", None), "language", None)

@@ -94,7 +94,7 @@ export const TTSMixin = (base) => class extends base {
     const chipsEl = dialogMount.querySelector('[data-tts-chips]');
     if (chipsEl) {
       chipsEl.innerHTML = selectedEntities.length === 0
-        ? '<div style="text-align:center;color:var(--sm-text-tertiary);padding:16px;font-size:12px">Ingen højtalere tilføjet — valgfrit hvis du bruger en brugerdefineret TTS-tjeneste</div>'
+        ? '<div style="text-align:center;color:var(--sm-text-tertiary);padding:16px;font-size:12px">' + this._t("ui_tts_no_speakers") + '</div>'
         : selectedEntities.map(entityId => {
             const entity = availableMP.find(e => e.entity_id === entityId);
             return `<span class="entity-chip">${esc(entity?.name || entityId)}<button data-action="remove-tts" data-entity="${esc(entityId)}">${icon('close')}</button></span>`;
@@ -105,7 +105,7 @@ export const TTSMixin = (base) => class extends base {
     }
     const addSelect = dialogMount.querySelector('#tts-add-select');
     if (addSelect) {
-      addSelect.innerHTML = '<option value="">-- Tilføj højtaler --</option>' +
+      addSelect.innerHTML = '<option value="">' + this._t("ui_tts_add_speaker_opt") + '</option>' +
         unselected.map(e => `<option value="${e.entity_id}">${esc(e.name)} (${e.entity_id})</option>`).join('');
     }
   }
@@ -179,12 +179,12 @@ export const TTSMixin = (base) => class extends base {
   }
 
   async _testTTSMessage(message) {
-    if (!message) { this._toast('Indtast en besked at teste.', 'warning'); return; }
+    if (!message) { this._toast(this._t("ui_tts_enter_msg"), 'warning'); return; }
     const result = await this._callWS('test_tts', { message });
     if (result && result.success !== false) {
-      this._toast('TTS-test sendt!', 'success');
+      this._toast(this._t("ui_tts_test_sent"), 'success');
     } else {
-      this._toast('TTS-test fejlede: ' + (result?.error || 'TTS-modul ikke aktiveret'), 'error');
+      this._toast(this._t("ui_tts_test_failed") + (result?.error || this._t("ui_tts_module_not_enabled")), 'error');
     }
   }
 
@@ -215,10 +215,10 @@ export const TTSMixin = (base) => class extends base {
       this._showDialog = null;
       this._tempConfig = null;
       await this._loadData();
-      this._toast('TTS-konfiguration gemt!', 'success');
+      this._toast(this._t("ui_tts_config_saved"), 'success');
     } else {
-      const err = result?.error || spResult?.error || 'Ukendt fejl';
-      this._toast('Kunne ikke gemme: ' + err, 'error');
+      const err = result?.error || spResult?.error || this._t("ui_unknown_error");
+      this._toast(this._t("ui_tts_could_not_save") + err, 'error');
     }
   }
 
@@ -245,7 +245,7 @@ export const TTSMixin = (base) => class extends base {
 
     const speakerCheckboxes = (msgId, msgSpeakers) =>
       profiles.length === 0
-        ? '<div style="font-size:11px;color:var(--sm-text-tertiary)">Ingen højtalerprofiler konfigureret ovenfor.</div>'
+        ? '<div style="font-size:11px;color:var(--sm-text-tertiary)">' + this._t("ui_tts_no_profiles_cfg") + '</div>'
         : '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' +
           profiles.map(p => {
             const checked = !msgSpeakers || msgSpeakers.length === 0 || msgSpeakers.includes(p.entity_id);
@@ -260,13 +260,13 @@ export const TTSMixin = (base) => class extends base {
       <div class="config-dialog-overlay">
         <div class="config-dialog" style="max-width:580px">
           <div class="dialog-header">
-            <div class="dialog-title">TTS-modul</div>
+            <div class="dialog-title">${this._t("ui_tts_module_title")}</div>
             <button class="dialog-close" data-action="close-dialog">${icon('close')}</button>
           </div>
 
           <!-- GLOBAL SETTINGS -->
           <div class="form-group">
-            <label class="form-label">Standard TTS-tjeneste</label>
+            <label class="form-label">${this._t("ui_tts_default_service")}</label>
             <select class="form-select" data-tts-field="tts_service" id="tts-service-select">
               <option value="tts.cloud_say" ${(tc.tts_service||'tts.cloud_say')==='tts.cloud_say'?'selected':''}>tts.cloud_say (Nabu Casa)</option>
               <option value="tts.google_translate_say" ${tc.tts_service==='tts.google_translate_say'?'selected':''}>tts.google_translate_say</option>
@@ -278,10 +278,10 @@ export const TTSMixin = (base) => class extends base {
           </div>
 
           <div class="form-group">
-            <label class="form-label">Sprog</label>
+            <label class="form-label">${this._t("ui_tts_language")}</label>
             <select class="form-select" data-tts-field="language">
-              <option value="da" ${(tc.language||'da')==='da'?'selected':''}>Dansk</option>
-              <option value="en" ${tc.language==='en'?'selected':''}>Engelsk</option>
+              <option value="da" ${(tc.language||'da')==='da'?'selected':''}>${this._t("ui_tts_lang_da")}</option>
+              <option value="en" ${tc.language==='en'?'selected':''}>${this._t("ui_tts_lang_en")}</option>
               <option value="de" ${tc.language==='de'?'selected':''}>Tysk</option>
               <option value="sv" ${tc.language==='sv'?'selected':''}>Svensk</option>
               <option value="nb" ${tc.language==='nb'?'selected':''}>Norsk</option>
@@ -291,16 +291,16 @@ export const TTSMixin = (base) => class extends base {
           <!-- SPEAKER PROFILES -->
           <div class="form-group">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <label class="form-label" style="margin:0">Højtalerprofiler</label>
+              <label class="form-label" style="margin:0">${this._t("ui_tts_speaker_profiles")}</label>
               <select class="form-select" id="sp-add-select" style="max-width:220px;font-size:12px">
-                <option value="">-- Tilføj højtaler --</option>
+                <option value="">${this._t("ui_tts_add_speaker_opt")}</option>
                 ${unselected.map(e => `<option value="${e.entity_id}">${esc(e.name)}</option>`).join('')}
               </select>
             </div>
 
             ${profiles.length === 0
               ? `<div style="text-align:center;color:var(--sm-text-tertiary);padding:16px;border:1px dashed var(--sm-border);border-radius:8px;font-size:12px">
-                   Ingen højttalerprofiler endnu. Tilføj en media_player ovenfor.
+                   ${this._t("ui_tts_no_profiles_yet")}
                  </div>`
               : profiles.map(p => {
                   const vol = Math.round((p.volume || 0.5) * 100);
@@ -309,7 +309,7 @@ export const TTSMixin = (base) => class extends base {
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                       <div>
                         <input type="text" class="form-input" style="font-size:13px;font-weight:500;width:180px"
-                               placeholder="Profilnavn" value="${esc(p.name||'')}"
+                               placeholder="${this._t("ui_tts_profile_name_ph")}" value="${esc(p.name||'')}"
                                data-sp-eid="${p.entity_id}" data-sp-field="name">
                         <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:2px">${p.entity_id}</div>
                       </div>
@@ -317,7 +317,7 @@ export const TTSMixin = (base) => class extends base {
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                       <div>
-                        <label class="form-label" style="font-size:11px">TTS-tjeneste</label>
+                        <label class="form-label" style="font-size:11px">${this._t("ui_tts_service")}</label>
                         <select class="form-select" style="font-size:12px"
                                 data-sp-eid="${p.entity_id}" data-sp-field="tts_service">
                           ${spServices.map(s => `<option value="${s}" ${p.tts_service===s?'selected':''}>${s}</option>`).join('')}
@@ -350,7 +350,7 @@ export const TTSMixin = (base) => class extends base {
                   return `<div style="border:1px solid var(--sm-border);border-radius:8px;padding:12px;margin-bottom:8px;background:rgba(255,255,255,0.03)">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
                       <input type="text" class="form-input" style="flex:1;margin-right:8px;font-size:13px"
-                             placeholder="Beskednavn" value="${esc(msg.name||'')}"
+                             placeholder="${this._t("ui_tts_msg_name_ph")}" value="${esc(msg.name||'')}"
                              data-tts-msg-id="${msg.id}" data-tts-msg-field="name">
                       <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-right:8px;cursor:pointer">
                         <span class="sm-toggle ${msg.enabled?'on':''}" data-tts-msg-toggle="${msg.id}" style="width:32px;height:18px">
@@ -361,7 +361,7 @@ export const TTSMixin = (base) => class extends base {
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
                       <div>
-                        <label class="form-label" style="font-size:11px">Udløser</label>
+                        <label class="form-label" style="font-size:11px">${this._t("ui_tts_trigger")}</label>
                         <select class="form-select" style="font-size:12px"
                                 data-tts-msg-id="${msg.id}" data-tts-msg-field="trigger">
                           ${TRIGGERS.map(t => `<option value="${t.value}" ${msg.trigger===t.value?'selected':''}>${t.label}</option>`).join('')}
@@ -379,7 +379,7 @@ export const TTSMixin = (base) => class extends base {
                     ${(msg.type||'tts')==='tts' ? `
                       <div style="display:flex;gap:6px;margin-bottom:8px">
                         <input type="text" class="form-input" style="flex:1;font-size:12px"
-                               placeholder="e.g. Alarmen er aktiveret"
+                               placeholder="${this._t("ui_tts_example_enabled")}"
                                value="${msg.message||''}"
                                data-tts-msg-id="${msg.id}" data-tts-msg-field="message">
                         <button class="sm-btn default sm" data-tts-test-msg="${msg.id}" title="Test">${icon('play')}</button>
@@ -387,13 +387,13 @@ export const TTSMixin = (base) => class extends base {
                     ` : `
                       <div style="margin-bottom:8px">
                         <input type="text" class="form-input" style="font-size:12px;margin-bottom:4px"
-                               placeholder="MP3 URL f.eks. /local/alarm.mp3"
+                               placeholder="${this._t("ui_tts_mp3_ph")}"
                                value="${msg.media_url||''}"
                                data-tts-msg-id="${msg.id}" data-tts-msg-field="media_url">
                       </div>
                     `}
                     <div>
-                      <label class="form-label" style="font-size:11px">Højttalere (fravælg for at udelade)</label>
+                      <label class="form-label" style="font-size:11px">${this._t("ui_tts_speakers_untick")}</label>
                       ${speakerCheckboxes(msg.id, msgSpeakers)}
                     </div>
                   </div>`;
@@ -402,8 +402,8 @@ export const TTSMixin = (base) => class extends base {
           </div>
 
           <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
-            <button class="btn-dialog save" data-action="save-tts-config">Gem</button>
+            <button class="btn-dialog cancel" data-action="cancel-dialog">${this._t("ui_cancel")}</button>
+            <button class="btn-dialog save" data-action="save-tts-config">${this._t("ui_save")}</button>
           </div>
         </div>
       </div>

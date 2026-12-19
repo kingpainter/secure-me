@@ -154,7 +154,7 @@ async def test_resolve_sends_one_resolved_push_when_alerted(mock_hass, pushes):
     )
     messages = _push_messages(pushes)
     assert len(messages) == 2
-    assert messages[1]["title"] == "Løst: Lock front"
+    assert messages[1]["title"] == "Resolved: Lock front"
 
 
 @pytest.mark.asyncio

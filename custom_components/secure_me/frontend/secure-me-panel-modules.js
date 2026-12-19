@@ -35,7 +35,7 @@ export const ModulesMixin = (base) => class extends base {
 
     const html = `
       <div class="section-header">
-        <h3 class="section-title">Moduler</h3>
+        <h3 class="section-title">${this._t("ui_mod_title")}</h3>
         <span class="badge accent">${enabledCount} aktive</span>
       </div>
 
@@ -68,9 +68,9 @@ export const ModulesMixin = (base) => class extends base {
               </div>
               <div class="module-name-area" data-module-expand="${key}"
                    style="cursor:${mod.enabled ? 'pointer' : 'default'}">
-                <div style="font-size:14px;font-weight:600">${def.name}</div>
+                <div style="font-size:14px;font-weight:600">${this._t(def.name)}</div>
                 <div style="font-size:12px;color:var(--sm-text-secondary);display:flex;align-items:center;gap:6px">
-                  ${def.desc}
+                  ${this._t(def.desc)}
                   ${healthBadge}
                 </div>
               </div>
@@ -146,29 +146,29 @@ export const ModulesMixin = (base) => class extends base {
     const spec = MODULE_LIST_SPECS[key];
     const rows = this._tempConfig?.[spec.listKey] || [];
     const list = rows.length === 0 && spec.emptyHtml
-      ? spec.emptyHtml
+      ? `<div style="text-align:center;color:var(--sm-text-secondary);padding:20px;">${this._t(spec.emptyHtml)}</div>`
       : rows.map((r, idx) => this[spec.renderRow](r, idx)).join("");
     const listStyle = spec.listStyle ? ` style="${spec.listStyle}"` : "";
     return `
       <div class="config-dialog-overlay">
         <div class="config-dialog">
           <div class="dialog-header">
-            <div class="dialog-title">${spec.title}</div>
+            <div class="dialog-title">${this._t(spec.title)}</div>
             <button class="dialog-close" data-action="close-dialog">${icon("close")}</button>
           </div>
 
           ${spec.info ? this._renderModuleInfoCard(spec) : ""}
 
           <button class="add-item-btn" data-action="${spec.addAction}">
-            ${icon("plus")} ${spec.addLabel}
+            ${icon("plus")} ${this._t(spec.addLabel)}
           </button>
 
           <div class="item-list"${listStyle}>${list}</div>
 
           <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
+            <button class="btn-dialog cancel" data-action="cancel-dialog">${this._t("ui_cancel")}</button>
             ${spec.extraFooter ? this[spec.extraFooter]() : ""}
-            <button class="btn-dialog save" data-action="${spec.saveAction}">Gem konfiguration</button>
+            <button class="btn-dialog save" data-action="${spec.saveAction}">${this._t("ui_mod_save_config")}</button>
           </div>
         </div>
       </div>
@@ -180,8 +180,8 @@ export const ModulesMixin = (base) => class extends base {
     return `
           <div class="info-card ${n > 0 ? "success" : "warning"}">
             ${n > 0
-              ? `<span style="color:var(--sm-accent)">${icon("check")}</span><div>${spec.info.found(n)}</div>`
-              : `<span style="color:var(--sm-warning)">${icon("warn")}</span><div>${spec.info.missing}</div>`
+              ? `<span style="color:var(--sm-accent)">${icon("check")}</span><div>${this._t(spec.info.found, { count: n })}</div>`
+              : `<span style="color:var(--sm-warning)">${icon("warn")}</span><div>${this._t(spec.info.missing)}</div>`
             }
           </div>`;
   }
@@ -191,7 +191,7 @@ export const ModulesMixin = (base) => class extends base {
             <button class="sm-btn ghost-outlined" data-action="quick-test-siren"
                     ${this._sirenTestRunning ? "disabled" : ""}
                     style="font-size:12px;padding:6px 12px;display:flex;align-items:center;gap:5px">
-              ${icon("siren")} ${this._sirenTestRunning ? "Tester..." : "Test lyd"}
+              ${icon("siren")} ${this._sirenTestRunning ? this._t("ui_mod_testing") : this._t("ui_mod_test_sound")}
             </button>`;
   }
 
@@ -223,7 +223,7 @@ export const ModulesMixin = (base) => class extends base {
     const spec = MODULE_LIST_SPECS[key];
     const rows = this._tempConfig[spec.listKey];
     if (rows.some((r) => !r.entity_id)) {
-      this._toast(spec.invalidMsg, "warning");
+      this._toast(this._t(spec.invalidMsg), "warning");
       return;
     }
     const result = await this._callWS("save_module", { module_id: spec.moduleId, config: spec.toPayload(rows) });
@@ -231,9 +231,9 @@ export const ModulesMixin = (base) => class extends base {
       this._showDialog = null;
       this._tempConfig = null;
       await this._loadData();
-      this._toast(spec.successMsg, "success");
+      this._toast(this._t(spec.successMsg), "success");
     } else {
-      this._toast("Kunne ikke gemme: " + (result?.error || "Ukendt fejl"), "error");
+      this._toast(this._t("ui_mod_could_not_save") + (result?.error || this._t("ui_unknown_error")), "error");
     }
   }
 
@@ -305,16 +305,16 @@ export const ModulesMixin = (base) => class extends base {
         </div>
         
         <div class="form-group">
-          <label class="form-label">Kamera-entitet</label>
+          <label class="form-label">${this._t("ui_mod_camera_entity")}</label>
           <input type="text" 
                  class="entity-search" 
-                 placeholder="Søg kameraer..."
+                 placeholder="${this._t("ui_mod_search_cameras")}"
                  data-search-target="camera-select-${camera.id}">
           <select class="form-select" 
                   id="camera-select-${camera.id}"
                   data-camera-id="${camera.id}"
                   data-field="entity_id">
-            <option value="">-- Vælg kamera --</option>
+            <option value="">${this._t("ui_mod_select_camera")}</option>
             ${availableCameras.map(c => `
               <option value="${c.entity_id}" ${c.entity_id === camera.entity_id ? 'selected' : ''}>
                 ${c.name} (${c.entity_id})
@@ -343,7 +343,7 @@ export const ModulesMixin = (base) => class extends base {
         </div>
         
         <div class="form-group">
-          <label class="form-label">Optagelsestilstand</label>
+          <label class="form-label">${this._t("ui_mod_rec_mode")}</label>
           <div class="radio-group">
             <div class="radio-option ${camera.recording_mode === 'disabled' ? 'selected' : ''}"
                  data-camera-id="${camera.id}"
@@ -353,7 +353,7 @@ export const ModulesMixin = (base) => class extends base {
                      name="mode-${camera.id}" 
                      value="disabled"
                      ${camera.recording_mode === 'disabled' ? 'checked' : ''}>
-              <label>Deaktiveret</label>
+              <label>${this._t("ui_mod_disabled")}</label>
             </div>
             <div class="radio-option ${camera.recording_mode === 'continuous' ? 'selected' : ''}"
                  data-camera-id="${camera.id}"
@@ -363,7 +363,7 @@ export const ModulesMixin = (base) => class extends base {
                      name="mode-${camera.id}" 
                      value="continuous"
                      ${camera.recording_mode === 'continuous' ? 'checked' : ''}>
-              <label>Kontinuerlig optagelse</label>
+              <label>${this._t("ui_mod_continuous_rec")}</label>
             </div>
             <div class="radio-option ${camera.recording_mode === 'motion' ? 'selected' : ''}"
                  data-camera-id="${camera.id}"
@@ -373,7 +373,7 @@ export const ModulesMixin = (base) => class extends base {
                      name="mode-${camera.id}" 
                      value="motion"
                      ${camera.recording_mode === 'motion' ? 'checked' : ''}>
-              <label>Bevægelsesudløst</label>
+              <label>${this._t("ui_mod_motion_triggered")}</label>
             </div>
           </div>
         </div>
@@ -411,14 +411,14 @@ export const ModulesMixin = (base) => class extends base {
       <div class="item-card">
         <div class="item-header">
           <div class="item-number">Siren ${idx + 1}</div>
-          <button class="delete-item-btn" data-action="remove-siren" data-siren-id="${siren.id}">Slet</button>
+          <button class="delete-item-btn" data-action="remove-siren" data-siren-id="${siren.id}">${this._t("ui_mod_delete")}</button>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Sirene-entitet</label>
-          <input type="text" class="entity-search" placeholder="Søg efter sirene, switch eller input_boolean..." data-search-target="siren-select-${siren.id}">
+          <label class="form-label">${this._t("ui_mod_siren_entity")}</label>
+          <input type="text" class="entity-search" placeholder="${this._t("ui_mod_search_siren")}" data-search-target="siren-select-${siren.id}">
           <select class="form-select" id="siren-select-${siren.id}" data-siren-id="${siren.id}" data-field="entity_id">
-            <option value="">-- Vælg entitet --</option>
+            <option value="">${this._t("ui_mod_select_entity")}</option>
             ${domainGroups.map(group => group.entities.length === 0 ? '' : `
               <optgroup label="${group.label}">
                 ${group.entities.map(e => `
@@ -435,11 +435,11 @@ export const ModulesMixin = (base) => class extends base {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Alarmmønster</label>
+          <label class="form-label">${this._t("ui_mod_alarm_pattern")}</label>
           <select class="form-select" data-siren-id="${siren.id}" data-field="pattern">
-            <option value="continuous" ${siren.pattern === 'continuous' ? 'selected' : ''}>Kontinuerlig</option>
-            <option value="intermittent" ${siren.pattern === 'intermittent' ? 'selected' : ''}>Periodisk</option>
-            <option value="rapid" ${siren.pattern === 'rapid' ? 'selected' : ''}>Hurtige bip</option>
+            <option value="continuous" ${siren.pattern === 'continuous' ? 'selected' : ''}>${this._t("ui_mod_continuous")}</option>
+            <option value="intermittent" ${siren.pattern === 'intermittent' ? 'selected' : ''}>${this._t("ui_mod_periodic")}</option>
+            <option value="rapid" ${siren.pattern === 'rapid' ? 'selected' : ''}>${this._t("ui_mod_rapid")}</option>
           </select>
           ${isOnOff ? `
             <div style="margin-top:4px;font-size:11px;color:var(--sm-text-tertiary)">
@@ -450,7 +450,7 @@ export const ModulesMixin = (base) => class extends base {
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="form-group">
-            <label class="form-label">Varighed (sekunder)</label>
+            <label class="form-label">${this._t("ui_duration_seconds")}</label>
             <input type="number" class="form-input" min="10" max="600" step="10" data-siren-id="${siren.id}" data-field="duration" value="${siren.duration}">
           </div>
           <div class="form-group">
@@ -476,44 +476,44 @@ export const ModulesMixin = (base) => class extends base {
           <div style="background:rgba(255,255,255,0.05);border:1px solid var(--sm-border,#333);border-radius:10px;padding:16px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
               <span style="font-weight:600;font-size:14px;color:var(--sm-text,#fff);">Lock ${idx + 1}</span>
-              <button data-action="remove-lock" data-lock-id="${lock.id}" style="background:rgba(255,69,58,0.15);border:1px solid #ff453a;color:#ff453a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;">Fjern</button>
+              <button data-action="remove-lock" data-lock-id="${lock.id}" style="background:rgba(255,69,58,0.15);border:1px solid #ff453a;color:#ff453a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;">${this._t("ui_mod_remove")}</button>
             </div>
 
             <div style="margin-bottom:12px;">
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:6px;">Entitet</label>
+              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:6px;">${this._t("ui_mod_entity")}</label>
               ${lock.entity_id ? `<div style="padding:8px 12px;background:rgba(52,199,89,0.1);border:1px solid rgba(52,199,89,0.3);border-radius:6px;font-size:13px;color:#34c759;margin-bottom:6px;"> ${lock.entity_id}</div>` : ''}
               <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
-                <input type="text" placeholder="Søg efter entiteter (skriv 2+ tegn)..." 
+                <input type="text" placeholder="${this._t("ui_mod_search_entities")}" 
                   data-lock-search="${lock.id}"
                   style="flex:1;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;" 
                   value="${esc(searchText)}">
               </div>
               <select data-lock-id="${lock.id}" data-field="entity_id" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;">
-                <option value="">-- Vælg entitet --</option>
+                <option value="">${this._t("ui_mod_select_entity")}</option>
                 ${filtered.map(e => `<option value="${e.entity_id}" ${e.entity_id === lock.entity_id ? 'selected' : ''}>${esc(e.name)} (${e.entity_id})</option>`).join('')}
                 ${!filtered.find(e => e.entity_id === lock.entity_id) && lock.entity_id ? `<option value="${lock.entity_id}" selected>${lock.entity_id}</option>` : ''}
               </select>
             </div>
 
             <div style="margin-bottom:12px;">
-              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:8px;">Adfærd</label>
+              <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:8px;">${this._t("ui_mod_behaviour")}</label>
               <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;">
                 <input type="checkbox" data-lock-id="${lock.id}" data-field="lock_on_arm" ${lock.lock_on_arm ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
-                <span style="font-size:13px;color:var(--sm-text,#fff);">Lås når alarmen tilkobles</span>
+                <span style="font-size:13px;color:var(--sm-text,#fff);">${this._t("ui_mod_lock_on_arm")}</span>
               </label>
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
                 <input type="checkbox" data-lock-id="${lock.id}" data-field="unlock_on_disarm" ${lock.unlock_on_disarm ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
-                <span style="font-size:13px;color:var(--sm-text,#fff);">Lås op når alarmen frakobles</span>
+                <span style="font-size:13px;color:var(--sm-text,#fff);">${this._t("ui_mod_unlock_on_disarm")}</span>
               </label>
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
               <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Antal forsøg</label>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">${this._t("ui_mod_attempts")}</label>
                 <input type="number" min="0" max="10" data-lock-id="${lock.id}" data-field="retry_attempts" value="${lock.retry_attempts}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
               </div>
               <div>
-                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">Gentagelsesforsinkelse (sek.)</label>
+                <label style="display:block;font-size:12px;color:var(--sm-text-secondary,#999);margin-bottom:4px;">${this._t("ui_mod_retry_delay")}</label>
                 <input type="number" min="0" max="60" data-lock-id="${lock.id}" data-field="retry_delay" value="${lock.retry_delay}" style="width:100%;padding:8px;background:rgba(255,255,255,0.07);border:1px solid var(--sm-border,#444);border-radius:6px;color:var(--sm-text,#fff);font-size:13px;box-sizing:border-box;">
               </div>
             </div>

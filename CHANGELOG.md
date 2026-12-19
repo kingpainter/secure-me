@@ -7,10 +7,13 @@
 
 ### Changed
 - `get_notifications` also returns `low_battery_digest_time`.
+- The panel gets its UI texts from the new `secure_me/get_ui_texts` command, in the language of Home Assistant. The core panel, the automations tab, the sensors tab, the zones tab, the users tab, the notifications tab and the testing tab and the TTS tab the modules tab the lights tab, the floor plan tab and the alarm card use them. The alarm card loads them with get_ui_texts. The tab bar, module names and module dialogs use them too.
+- Module test results, test notifications, the "Invalid code" error and coordinator and dispatcher errors are standard texts too, so they follow Home Assistant's language.
+- Sensor reasons, the resolved-alert title and two validation errors are standard texts too, so they follow Home Assistant's language like the rest.
 - Standard notification texts are read from `texts/en.json` and `texts/da.json`. English is the default, and Danish is used when Home Assistant's language is Danish.
 
 ### Tests
-- New tests: `test_low_battery_digest_time.py`. `test_store.py` expects the new `notification_settings` key. CI is authoritative.
+- New tests: `test_low_battery_digest_time.py` and `test_smoke_follow_up_message.py` (repeats and escalation use the user's smoke message). `test_store.py` expects the new `notification_settings` key. CI is authoritative.
 
 ## [3.5.0] - 2026-12-19
 

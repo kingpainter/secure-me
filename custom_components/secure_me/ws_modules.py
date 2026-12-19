@@ -22,6 +22,7 @@ from .const import (
 )
 from .module_dispatch import get_module_entity_ids as _get_module_entity_ids
 from .module_dispatch import normalize_module_config as _normalize_module_config
+from .notification_texts import standard_text
 from .state_machine import run_arm_disarm_cycle
 from .ws_helpers import _discover_batteries, _get_coordinator, _get_store
 
@@ -213,7 +214,9 @@ async def ws_save_low_battery_digest_time(
     try:
         parse_digest_time(msg["time"])
     except ValueError:
-        connection.send_error(msg["id"], "invalid_time", "Tidspunkt skal være HH:MM")
+        connection.send_error(
+            msg["id"], "invalid_time", standard_text(hass, "invalid_digest_time")
+        )
         return
     await store.async_save_low_battery_digest_time(msg["time"])
     reschedule_low_battery_digest(hass)
@@ -282,7 +285,11 @@ async def ws_test_notification(
                 connection.send_result(msg["id"], {"success": False, "error": str(err)})
         else:
             connection.send_result(
-                msg["id"], {"success": False, "error": "Dispatcher not ready"}
+                msg["id"],
+                {
+                    "success": False,
+                    "error": standard_text(hass, "dispatcher_not_ready"),
+                },
             )
         return
 
@@ -353,7 +360,8 @@ async def ws_test_notification(
         from .notification_dispatcher import _build_message, _get_tts_module, _send_push
 
         message = _build_message(
-            notif.get("message", "Test notification from Secure Me"), context_map
+            notif.get("message", standard_text(hass, "test_notification_default")),
+            context_map,
         )
         channels = notif.get("channels", ["push"])
         if isinstance(channels, str):
@@ -805,7 +813,7 @@ async def _run_test_internal(hass: HomeAssistant, test_type: str) -> dict[str, A
 
     if not coordinator:
         results["overall"] = "error"
-        results["error"] = "Coordinator not initialized"
+        results["error"] = standard_text(hass, "coordinator_not_initialized")
         return results
 
     start_time = time.time()
@@ -822,7 +830,7 @@ async def _run_test_internal(hass: HomeAssistant, test_type: str) -> dict[str, A
             results["modules"][mod_id] = {
                 "status": "warning",
                 "reason": "no_entities",
-                "message": "Module is enabled but has no entities configured",
+                "message": standard_text(hass, "module_enabled_no_entities"),
                 "entities_total": 0,
                 "entities_available": 0,
                 "unavailable": [],
@@ -949,7 +957,7 @@ async def _run_test_internal(hass: HomeAssistant, test_type: str) -> dict[str, A
     else:
         results["siren_test"] = {
             "success": None,
-            "message": "Siren not configured, not enabled, or not tested at this test level",
+            "message": standard_text(hass, "siren_not_tested"),
         }
 
     # --- Battery discovery (standard + full) — use coordinator cache ---
@@ -1093,7 +1101,9 @@ async def ws_run_test(
     """Run a system test and return results."""
     coordinator = _get_coordinator(hass)
     if not coordinator:
-        connection.send_error(msg["id"], "not_ready", "Coordinator not initialized")
+        connection.send_error(
+            msg["id"], "not_ready", standard_text(hass, "coordinator_not_initialized")
+        )
         return
 
     results = await _run_test_internal(hass, msg["test_type"])
@@ -1120,7 +1130,9 @@ async def ws_quick_test_siren(
     """Run a quick 2s siren test using the configured siren entities."""
     coordinator = _get_coordinator(hass)
     if not coordinator:
-        connection.send_error(msg["id"], "not_ready", "Coordinator not initialized")
+        connection.send_error(
+            msg["id"], "not_ready", standard_text(hass, "coordinator_not_initialized")
+        )
         return
 
     siren_module = coordinator.modules.get("siren")
@@ -1129,7 +1141,7 @@ async def ws_quick_test_siren(
             msg["id"],
             {
                 "success": False,
-                "message": "Siren module is not enabled",
+                "message": standard_text(hass, "siren_module_not_enabled"),
             },
         )
         return
@@ -1139,7 +1151,7 @@ async def ws_quick_test_siren(
             msg["id"],
             {
                 "success": False,
-                "message": "No siren entities configured",
+                "message": standard_text(hass, "no_siren_entities"),
             },
         )
         return
@@ -1178,7 +1190,9 @@ async def ws_quick_test_lights(
     """Run a quick 2s emergency flash test on all configured lights."""
     coordinator = _get_coordinator(hass)
     if not coordinator:
-        connection.send_error(msg["id"], "not_ready", "Coordinator not initialized")
+        connection.send_error(
+            msg["id"], "not_ready", standard_text(hass, "coordinator_not_initialized")
+        )
         return
 
     lights_module = coordinator.modules.get("lights")
@@ -1187,7 +1201,7 @@ async def ws_quick_test_lights(
             msg["id"],
             {
                 "success": False,
-                "message": "Lights module is not enabled",
+                "message": standard_text(hass, "lights_module_not_enabled"),
             },
         )
         return
@@ -1197,7 +1211,7 @@ async def ws_quick_test_lights(
             msg["id"],
             {
                 "success": False,
-                "message": "No lights configured",
+                "message": standard_text(hass, "no_lights"),
             },
         )
         return

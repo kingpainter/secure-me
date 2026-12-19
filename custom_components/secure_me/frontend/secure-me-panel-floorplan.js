@@ -44,7 +44,7 @@ export const FloorplanMixin = (base) => class extends base {
   }
 
   _fpUndo() {
-    if (!this._fpUndoStack.length) { this._toast("Ingen handlinger at fortryde", "info"); return; }
+    if (!this._fpUndoStack.length) { this._toast(this._t("ui_fp_nothing_undo"), "info"); return; }
     const snap = this._fpUndoStack.pop();
     if (!this._data.floorplan) return;
     this._data.floorplan.rooms    = snap.rooms;
@@ -54,7 +54,7 @@ export const FloorplanMixin = (base) => class extends base {
     this._floorplanDrawing         = null;
     this._render();
     this._fpSaveRooms();
-    this._toast("Fortryd", "success");
+    this._toast(this._t("ui_fp_undone"), "success");
   }
 
   _fpAttachKeyboard() {
@@ -197,9 +197,9 @@ export const FloorplanMixin = (base) => class extends base {
   _renderFloorplan() {
     if (!this._floorplanLoaded) {
       return `
-        <div class="section-header"><h3 class="section-title">Etageplan</h3></div>
+        <div class="section-header"><h3 class="section-title">${this._t("ui_fp_title")}</h3></div>
         <div class="sm-card" style="padding:32px;text-align:center;color:var(--sm-text-secondary)">
-          Indlæser etageplan...
+          ${this._t("ui_fp_loading")}
         </div>
       `;
     }
@@ -211,15 +211,15 @@ export const FloorplanMixin = (base) => class extends base {
     const liveMode = this._isHomeAloneLiveActive();
     const editMode = this._floorplanEditMode && !liveMode;
     const armed = ["armed_away","armed_home","armed_night","armed_vacation","armed_home_alone"].includes(this._alarmState);
-    const toggleLabel = this._fpLiveViewEnabled ? "Skjul direkte visning" : "Vis direkte visning";
+    const toggleLabel = this._fpLiveViewEnabled ? this._t("ui_fp_hide_live") : this._t("ui_fp_show_live");
 
     return `
       <div class="section-header">
-        <h3 class="section-title">Etageplan</h3>
+        <h3 class="section-title">${this._t("ui_fp_title")}</h3>
         ${liveMode
-          ? `<span class="badge" style="background:var(--sm-green-dim);color:var(--sm-green)">Live-visning</span>`
+          ? `<span class="badge" style="background:var(--sm-green-dim);color:var(--sm-green)">${this._t("ui_fp_live_badge")}</span>`
           : editMode
-            ? `<span class="badge" style="background:var(--sm-warning-dim);color:var(--sm-warning)">Redigeringstilstand</span>`
+            ? `<span class="badge" style="background:var(--sm-warning-dim);color:var(--sm-warning)">${this._t("ui_fp_edit_badge")}</span>`
             : hasImage && roomCount > 0
               ? `<span class="badge accent">${roomCount} rum</span>`
               : ""
@@ -246,12 +246,12 @@ export const FloorplanMixin = (base) => class extends base {
             <line x1="16" y1="6" x2="16" y2="22"/>
           </svg>
         </div>
-        <div style="font-size:15px;font-weight:600;margin-bottom:6px">Ingen planløsning uploadet</div>
+        <div style="font-size:15px;font-weight:600;margin-bottom:6px">${this._t("ui_fp_none_uploaded")}</div>
         <div style="font-size:13px;color:var(--sm-text-secondary);margin-bottom:20px">
-          Upload et PNG-billede af din bolig (maks. 4 MB)
+          ${this._t("ui_fp_upload_hint")}
         </div>
         <button class="sm-btn primary" data-fp-upload ${this._floorplanUploading ? "disabled" : ""}>
-          ${icon("upload")} ${this._floorplanUploading ? "Uploader..." : "Upload PNG"}
+          ${icon("upload")} ${this._floorplanUploading ? this._t("ui_fp_uploading") : "Upload PNG"}
         </button>
       </div>
     `;
@@ -356,7 +356,7 @@ export const FloorplanMixin = (base) => class extends base {
               font-family="DM Sans,sans-serif" font-size="28" font-weight="600"
               fill="${color}" opacity="${isSelected ? 1 : 0.7}"
               pointer-events="none" style="user-select:none">
-          ${room.name || "Rum"}
+          ${room.name || this._t("ui_fp_room")}
         </text>` : "";
 
       // In-progress drawing preview handles
@@ -390,7 +390,7 @@ export const FloorplanMixin = (base) => class extends base {
       const mx  = ((x1+x2)/2/100*VW).toFixed(1);
       const my  = ((y1+y2)/2/100*VH).toFixed(1);
       const color = op.type === "window" ? "#fbbf24" : "#e2e8f0";
-      const label = op.label || (op.type === "window" ? "Vindue" : "Dor");
+      const label = op.label || (op.type === "window" ? this._t("ui_fp_window") : this._t("ui_fp_door"));
       // In live mode: rendered always, but faded via opacity when the sensor
       // reports closed (or no sensor assigned) -- this lets it fade smoothly
       // instead of popping in/out of the DOM on every state change.
@@ -500,19 +500,19 @@ export const FloorplanMixin = (base) => class extends base {
       <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
         <div style="display:flex;gap:4px;background:var(--sm-bg3);padding:4px;border-radius:10px">
           <button class="sm-btn ${this._floorplanDrawTool==='rect'?'primary':'ghost'} sm"
-                  data-fp-tool="rect" title="Tegn rektangel [R]">
+                  data-fp-tool="rect" title="${this._t("ui_fp_tip_rect")}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <rect x="3" y="3" width="18" height="18" rx="2"/>
             </svg> Rektangel
           </button>
           <button class="sm-btn ${this._floorplanDrawTool==='polygon'?'primary':'ghost'} sm"
-                  data-fp-tool="polygon" title="Tegn polygon [P] (dobbeltklik afslutter)">
+                  data-fp-tool="polygon" title="${this._t("ui_fp_tip_polygon")}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polygon points="12 2 22 20 2 20"/>
             </svg> Polygon
           </button>
           <button class="sm-btn ${this._floorplanDrawTool==='opening'?'primary':'ghost'} sm"
-                  data-fp-tool="opening" title="Markér dør eller vindue [O] (træk en linje)">
+                  data-fp-tool="opening" title="${this._t("ui_fp_tip_opening")}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <rect x="2" y="10" width="20" height="4" rx="1"/>
               <line x1="9" y1="10" x2="9" y2="14"/>
@@ -524,20 +524,20 @@ export const FloorplanMixin = (base) => class extends base {
           <button class="sm-btn ghost sm" data-fp-delete-room style="color:var(--sm-danger)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
-            </svg> Slet rum
+            </svg> ${this._t("ui_fp_delete_room")}
           </button>
         ` : ""}
         <div style="flex:1"></div>
         ${this._floorplanDrawing ? `
-          <button class="sm-btn ghost sm" data-fp-cancel-draw>Annuller</button>
+          <button class="sm-btn ghost sm" data-fp-cancel-draw>${this._t("ui_cancel")}</button>
         ` : ""}
         <button class="sm-btn ghost" data-fp-upload ${this._floorplanUploading ? "disabled" : ""}>
-          ${icon("upload")} Erstat billede
+          ${icon("upload")} ${this._t("ui_fp_replace_image")}
         </button>
         <button class="sm-btn primary" data-fp-exit-edit>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <polyline points="20 6 9 17 4 12"/>
-          </svg> Færdig
+          </svg> ${this._t("ui_fp_done")}
         </button>
       </div>
     ` : "";
@@ -549,13 +549,13 @@ export const FloorplanMixin = (base) => class extends base {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-          </svg> Rediger planløsning
+          </svg> ${this._t("ui_fp_edit")}
         </button>
         <button class="sm-btn ghost sm" data-fp-upload ${this._floorplanUploading ? "disabled" : ""}>
-          ${icon("upload")} Erstat billede
+          ${icon("upload")} ${this._t("ui_fp_replace_image")}
         </button>
         <button class="sm-btn ghost sm" data-fp-delete style="color:var(--sm-danger)">
-          ${icon("trash")} Slet
+          ${icon("trash")} ${this._t("ui_fp_delete")}
         </button>
       </div>
     ` : "";
@@ -581,15 +581,15 @@ export const FloorplanMixin = (base) => class extends base {
       <div class="sm-card" style="padding:10px 14px;margin-bottom:10px;
            background:rgba(124,58,237,0.07);border-color:var(--sm-accent);
            font-size:13px;color:var(--sm-text-secondary)">
-        <strong style="color:var(--sm-accent)">Tegnetips:</strong>
-        Vælg et tegneværktøj og klik på kortet for at tegne et rum.
+        <strong style="color:var(--sm-accent)">${this._t("ui_fp_tips")}</strong>
+        ${this._t("ui_fp_tip_intro")}
         <br><span style="font-size:11px;color:var(--sm-text-tertiary)">
-          R = Rektangel &nbsp;&bull;&nbsp; P = Polygon &nbsp;&bull;&nbsp; O = Dør/Vindue
-          &nbsp;&bull;&nbsp; Delete = Slet valgt &nbsp;&bull;&nbsp; Ctrl+Z = Fortryd &nbsp;&bull;&nbsp; Esc = Annuller
+          R = ${this._t("ui_fp_key_rect")} &nbsp;&bull;&nbsp; P = Polygon &nbsp;&bull;&nbsp; O = ${this._t("ui_fp_key_door_window")}
+          &nbsp;&bull;&nbsp; Delete = ${this._t("ui_fp_key_delete_sel")} &nbsp;&bull;&nbsp; Ctrl+Z = ${this._t("ui_fp_key_undo")} &nbsp;&bull;&nbsp; Esc = ${this._t("ui_cancel")}
         </span>
-        Klik på et eksisterende rum for at redigere det.
-        ${this._floorplanDrawTool === 'polygon' ? ' Dobbeltklik for at afslutte polygonen.' : ''}
-        ${this._floorplanDrawTool === 'opening' ? ' Træk en linje for at markere en dør eller et vindue. Klik på markeringen for at slette den.' : ''}
+        ${this._t("ui_fp_tip_edit")}
+        ${this._floorplanDrawTool === 'polygon' ? this._t("ui_fp_tip_polygon_finish") : ''}
+        ${this._floorplanDrawTool === 'opening' ? this._t("ui_fp_tip_opening_long") : ''}
       </div>
     ` : "";
 
@@ -602,7 +602,7 @@ export const FloorplanMixin = (base) => class extends base {
              data-fp-canvas>
 
           <!-- PNG background — always visible -->
-          <img src="${cacheBust}" alt="Etageplan" draggable="false"
+          <img src="${cacheBust}" alt="${this._t("ui_fp_title")}" draggable="false"
                style="position:absolute;inset:0;width:100%;height:100%;
                       object-fit:contain;pointer-events:none;-webkit-user-drag:none">
 
@@ -644,7 +644,7 @@ export const FloorplanMixin = (base) => class extends base {
                               box-shadow:0 2px 8px rgba(0,0,0,0.5);
                               transition:opacity 0.4s ease;
                               opacity:${isActive ? 1 : 0}">
-                    ${room.name || "Rum"}
+                    ${room.name || this._t("ui_fp_room")}
                   </div>
                 `;
               }).join("")}
@@ -669,23 +669,23 @@ export const FloorplanMixin = (base) => class extends base {
           <div style="flex:1">
             <input type="text" class="form-input" data-fp-room-name
                    value="${room.name || ""}"
-                   placeholder="Rummets navn (fx Køkken)"
+                   placeholder="${this._t("ui_fp_room_name_ph")}"
                    style="font-size:14px;font-weight:600">
           </div>
           <input type="color" data-fp-room-color value="${room.color || '#7c3aed'}"
-                 title="Vælg farve"
+                 title="${this._t("ui_fp_pick_color")}"
                  style="width:36px;height:36px;border:none;border-radius:8px;
                         cursor:pointer;background:none;padding:0">
         </div>
 
         <div style="font-size:12px;font-weight:600;color:var(--sm-text-tertiary);
                     text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">
-          Sensorer tilknyttet dette rum
+          ${this._t("ui_fp_sensors_in_room")}
         </div>
 
         ${assigned.length === 0 ? `
           <div style="font-size:13px;color:var(--sm-text-tertiary);font-style:italic;margin-bottom:10px">
-            Ingen sensorer tilknyttet endnu
+            ${this._t("ui_fp_no_sensors")}
           </div>
         ` : `
           <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px">
@@ -711,13 +711,13 @@ export const FloorplanMixin = (base) => class extends base {
           <div data-fp-sensor-picker
                data-fp-sensor-data="${encodeURIComponent(JSON.stringify(unassigned.map(s=>({eid:s.entity_id,name:s.name,dc:s.device_class||''}))))}">
             <input type="text" class="form-input" data-fp-sensor-search
-                   placeholder="+ Tilføj sensor til rum..."
+                   placeholder="${this._t("ui_fp_add_sensor_ph")}"
                    autocomplete="off"
                    style="width:100%;padding:8px 12px;font-size:13px;cursor:pointer;box-sizing:border-box">
           </div>
         ` : `
           <div style="font-size:12px;color:var(--sm-text-tertiary);font-style:italic">
-            Alle tilgængelige sensorer er tildelt.
+            ${this._t("ui_fp_all_assigned")}
           </div>
         `}
       </div>
@@ -738,7 +738,7 @@ export const FloorplanMixin = (base) => class extends base {
     const sensorsEmpty = allSensors.length === 0;
     const noOpeningSensors = !sensorsEmpty && openingSensors.length === 0;
     const sensorOptions = [
-      '<option value="">-- Ingen sensor --</option>',
+      '<option value="">' + this._t("ui_fp_no_sensor_opt") + '</option>',
       ...openingSensors.map(s =>
         `<option value="${s.entity_id}"${s.entity_id === currentEid ? " selected" : ""}>${s.name} (${s.entity_id})</option>`
       ),
@@ -752,7 +752,7 @@ export const FloorplanMixin = (base) => class extends base {
       <div class="sm-card" style="margin-top:10px;border-color:${color}">
         <div style="font-size:12px;font-weight:600;color:var(--sm-text-tertiary);
                     text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">
-          Markering: ${op.type === "window" ? "Vindue" : "Dor"}
+          ${this._t("ui_fp_marking")} ${op.type === "window" ? this._t("ui_fp_window") : this._t("ui_fp_door")}
         </div>
         <div style="display:flex;gap:8px;margin-bottom:10px">
           <button class="sm-btn ${op.type !== "window" ? "primary" : "ghost"} sm"
@@ -766,25 +766,25 @@ export const FloorplanMixin = (base) => class extends base {
           <div style="flex:1"></div>
           <button class="sm-btn ghost sm" data-fp-opening-delete="${idx}"
                   style="color:var(--sm-danger)">
-            ${icon("trash")} Slet
+            ${icon("trash")} ${this._t("ui_fp_delete")}
           </button>
         </div>
         <div style="margin-bottom:8px">
           <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:4px;font-weight:600">
-            Sensor (vises live ved åbning)
+            ${this._t("ui_fp_sensor_live")}
           </div>
           ${sensorsEmpty ? `
             <div style="font-size:12px;color:var(--sm-warning,#f59e0b);padding:8px 10px;
                         background:rgba(245,158,11,0.1);border-radius:8px;margin-bottom:4px">
-              Sensorer ikke indlæst endnu.
+              ${this._t("ui_fp_sensors_not_loaded")}
               <button class="sm-btn ghost sm" data-fp-reload-sensors
                       style="margin-left:8px;padding:2px 8px;font-size:11px">
-                Genindlæs
+                ${this._t("ui_fp_reload")}
               </button>
             </div>
           ` : noOpeningSensors ? `
             <div style="font-size:12px;color:var(--sm-text-tertiary);padding:6px 0;font-style:italic">
-              Ingen dor/vindue-sensorer fundet i Home Assistant.
+              ${this._t("ui_fp_no_door_sensors")}
             </div>
           ` : ``}
           <select class="sm-input" style="width:100%;font-size:12px"
@@ -793,7 +793,7 @@ export const FloorplanMixin = (base) => class extends base {
           </select>
         </div>
         <div style="font-size:12px;color:var(--sm-text-tertiary)">
-          Klik på markeringen på kortet for at ændre type eller slette den.
+          ${this._t("ui_fp_click_marking")}
         </div>
       </div>
     `;
@@ -1480,7 +1480,7 @@ export const FloorplanMixin = (base) => class extends base {
     const openings = this._data.floorplan?.openings || [];
     const result   = await this._callWS("save_floorplan_markers", { rooms, openings });
     if (!result?.success) {
-      this._toast("Kunne ikke gemme rum: " + (result?.error || "ukendt fejl"), "error");
+      this._toast(this._t("ui_fp_could_not_save_room") + (result?.error || this._t("ui_unknown_error")), "error");
       await this._loadFloorplan();
     }
   }
@@ -1494,11 +1494,11 @@ export const FloorplanMixin = (base) => class extends base {
     if (this._floorplanUploading) return;
     const MAX = 4 * 1024 * 1024;
     if (file.size > MAX) {
-      this._toast(`Billedet er ${(file.size/1024/1024).toFixed(1)} MB — maks er 4 MB.`, "error");
+      this._toast(this._t("ui_fp_too_large", { size: (file.size/1024/1024).toFixed(1) }), "error");
       return;
     }
     if (file.type && file.type !== "image/png") {
-      this._toast("Kun PNG-billeder er understøttet.", "error");
+      this._toast(this._t("ui_fp_png_only"), "error");
       return;
     }
     this._floorplanUploading = true;
@@ -1509,12 +1509,12 @@ export const FloorplanMixin = (base) => class extends base {
       if (result?.success) {
         this._floorplanCacheBust = Date.now();
         await this._loadFloorplan();
-        this._toast("Planløsning uploadet.", "success");
+        this._toast(this._t("ui_fp_uploaded"), "success");
       } else {
-        this._toast("Upload fejlede: " + (result?.error || "ukendt fejl"), "error");
+        this._toast(this._t("ui_fp_upload_failed") + (result?.error || this._t("ui_unknown_error")), "error");
       }
     } catch (err) {
-      this._toast("Upload fejlede: " + err.message, "error");
+      this._toast(this._t("ui_fp_upload_failed") + err.message, "error");
     } finally {
       this._floorplanUploading = false;
       this._render();
@@ -1529,13 +1529,13 @@ export const FloorplanMixin = (base) => class extends base {
         const comma  = result.indexOf(",");
         resolve(comma >= 0 ? result.slice(comma + 1) : result);
       };
-      reader.onerror = () => reject(new Error("Kunne ikke læse filen"));
+      reader.onerror = () => reject(new Error(this._t("ui_fp_read_failed")));
       reader.readAsDataURL(file);
     });
   }
 
   async _fpDeleteFloorplan() {
-    const ok = window.confirm("Slet planløsning og alle rum?");
+    const ok = window.confirm(this._t("ui_fp_delete_all_confirm"));
     if (!ok) return;
     const result = await this._callWS("delete_floorplan");
     if (result?.success) {

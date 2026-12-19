@@ -42,32 +42,32 @@ export const NotificationsMixin = (base) => class extends base {
         <td style="padding:4px 6px">${esc(e.channel || '')}</td>
         <td style="padding:4px 6px">${esc(e.target || '')}</td>
         <td style="padding:4px 6px">${esc(e.title || '')}</td>
-        <td style="padding:4px 6px;color:${e.ok ? 'var(--sm-text-secondary)' : 'var(--sm-red)'}">${e.ok ? 'OK' : 'Fejl'}</td>
+        <td style="padding:4px 6px;color:${e.ok ? 'var(--sm-text-secondary)' : 'var(--sm-red)'}">${e.ok ? this._t("ui_status_ok") : this._t("ui_status_error")}</td>
         <td style="padding:4px 6px">${esc(e.detail || '')}</td>
       </tr>`).join('');
     return `
       <div class="config-dialog-overlay">
         <div class="config-dialog" style="max-width:860px">
           <div class="dialog-header">
-            <div class="dialog-title">Notifikationslog</div>
+            <div class="dialog-title">${this._t("ui_notif_log_title")}</div>
             <button class="dialog-close" data-action="close-dialog">${icon('close')}</button>
           </div>
           <div style="font-size:11px;color:var(--sm-text-tertiary);margin-bottom:8px">
-            Seneste 50 forsøg. Loggen er kun i hukommelsen og nulstilles ved genstart af Home Assistant.
+            ${this._t("ui_notif_log_hint")}
           </div>
           <div style="overflow:auto;max-height:60vh">
             <table style="width:100%;font-size:12px;border-collapse:collapse">
               <thead>
                 <tr style="text-align:left;color:var(--sm-text-tertiary)">
-                  <th style="padding:4px 6px">Tidspunkt</th>
-                  <th style="padding:4px 6px">Kanal</th>
-                  <th style="padding:4px 6px">Modtager</th>
-                  <th style="padding:4px 6px">Titel</th>
-                  <th style="padding:4px 6px">Status</th>
-                  <th style="padding:4px 6px">Detalje</th>
+                  <th style="padding:4px 6px">${this._t("ui_col_time")}</th>
+                  <th style="padding:4px 6px">${this._t("ui_col_channel")}</th>
+                  <th style="padding:4px 6px">${this._t("ui_col_recipient")}</th>
+                  <th style="padding:4px 6px">${this._t("ui_col_title")}</th>
+                  <th style="padding:4px 6px">${this._t("ui_col_status")}</th>
+                  <th style="padding:4px 6px">${this._t("ui_col_detail")}</th>
                 </tr>
               </thead>
-              <tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:12px">Ingen poster endnu.</td></tr>'}</tbody>
+              <tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:12px">' + this._t("ui_no_entries") + '</td></tr>'}</tbody>
             </table>
           </div>
         </div>
@@ -87,8 +87,8 @@ export const NotificationsMixin = (base) => class extends base {
   }
 
   async _doSaveNotificationDialog() {
-    if (!this._tempConfig.name) { this._toast('Indtast et notifikationsnavn.', 'warning'); return; }
-    if (!this._tempConfig.channels?.length) { this._toast('Vælg mindst én kanal.', 'warning'); return; }
+    if (!this._tempConfig.name) { this._toast(this._t("ui_toast_enter_name"), 'warning'); return; }
+    if (!this._tempConfig.channels?.length) { this._toast(this._t("ui_toast_pick_channel"), 'warning'); return; }
 
     const notifId = this._tempConfig._editId || Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
     const config = {
@@ -105,7 +105,7 @@ export const NotificationsMixin = (base) => class extends base {
     if (['smoke', 'water_leak'].includes(this._tempConfig.trigger) && cooldownRaw !== '') {
       const cooldown = Number(cooldownRaw);
       if (!Number.isInteger(cooldown) || cooldown < 0 || cooldown > 3600) {
-        this._toast('Gentagelsesspærre skal være et helt tal fra 0 til 3600.', 'warning');
+        this._toast(this._t("ui_toast_cooldown_invalid"), 'warning');
         return;
       }
       config.cooldown_seconds = cooldown;
@@ -117,9 +117,9 @@ export const NotificationsMixin = (base) => class extends base {
       this._showDialog = null;
       this._tempConfig = null;
       await this._loadData();
-      this._toast('Notifikation gemt!', 'success');
+      this._toast(this._t("ui_notif_saved"), 'success');
     } else {
-      this._toast('Kunne ikke gemme: ' + (result?.error || 'Ukendt fejl'), 'error');
+      this._toast(this._t("ui_could_not_save") + ': ' + (result?.error || this._t("ui_unknown_error")), 'error');
     }
   }
 
@@ -129,9 +129,9 @@ export const NotificationsMixin = (base) => class extends base {
     this._automationsRenderCache = null;
     if (result && result.success !== false) {
       await this._loadData();
-      this._toast('Notifikation slettet.', 'success');
+      this._toast(this._t("ui_notif_deleted"), 'success');
     } else {
-      this._toast('Kunne ikke slette notifikation.', 'error');
+      this._toast(this._t("ui_could_not_delete_notif"), 'error');
     }
   }
 
@@ -159,25 +159,25 @@ export const NotificationsMixin = (base) => class extends base {
       <div class="config-dialog-overlay">
         <div class="config-dialog" style="max-width:500px">
           <div class="dialog-header">
-            <div class="dialog-title">${tc._editId ? 'Rediger' : 'Tilføj'} notifikation</div>
+            <div class="dialog-title">${tc._editId ? this._t("ui_edit_notification") : this._t("ui_add_notification")}</div>
             <button class="dialog-close" data-action="close-dialog">${icon('close')}</button>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Navn</label>
+            <label class="form-label">${this._t("ui_name")}</label>
             <input type="text" class="form-input" id="notif-name"
-                   placeholder="f.eks. Push ved tilkobling Borte" value="${esc(tc.name || '')}">
+                   placeholder="${this._t("ui_notif_name_ph")}" value="${esc(tc.name || '')}">
           </div>
 
           <div class="form-group">
-            <label class="form-label">Udløser</label>
+            <label class="form-label">${this._t("ui_notif_trigger")}</label>
             <select class="form-select" id="notif-trigger">
               ${TRIGGERS.map(t => `<option value="${t.value}" ${tc.trigger===t.value?'selected':''}>${t.label}</option>`).join('')}
             </select>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Besked</label>
+            <label class="form-label">${this._t("ui_message")}</label>
             <input type="text" class="form-input" id="notif-message"
                    placeholder="e.g. Alarm armed by {armed_by}" value="${tc.message || ''}">
             <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">
@@ -186,28 +186,28 @@ export const NotificationsMixin = (base) => class extends base {
           </div>
 
           <div class="form-group">
-            <label class="form-label">Gentagelsesspærre (sekunder)</label>
+            <label class="form-label">${this._t("ui_cooldown_seconds")}</label>
             <input type="number" class="form-input" id="notif-cooldown_seconds" min="0" max="3600" step="1"
                    placeholder="120" value="${esc(String(tc.cooldown_seconds ?? ''))}">
             <div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">
-              Kun for Røg og Vand (kritisk). Gentagne alarmer fra samme sensor inden for denne tid sender ikke push eller TTS igen. Tom = 120. 0 = ingen spærre.
+              ${this._t("ui_cooldown_hint")}
             </div>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Kanaler</label>
+            <label class="form-label">${this._t("ui_channels")}</label>
             <div style="display:flex;gap:12px;flex-wrap:wrap">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px">
                 <input type="checkbox" id="notif-ch-push" ${hasPush?'checked':''}>
                 ${icon('bell')} Mobile push
               </label>
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;${!ttsEnabled?'opacity:0.5':''}"
-                     title="${!ttsEnabled?'Aktiver TTS-modulet først':''}">
+                     title="${!ttsEnabled?this._t("ui_enable_tts_first"):''}">
                 <input type="checkbox" id="notif-ch-tts" ${hasTTS?'checked':''} ${!ttsEnabled?'disabled':''}>
                 ${icon('speaker')} TTS voice
               </label>
             </div>
-            ${!ttsEnabled ? '<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">TTS-kanal kræver at TTS-modulet er aktiveret.</div>' : ''}
+            ${!ttsEnabled ? '<div style="font-size:11px;color:var(--sm-text-tertiary);margin-top:4px">' + this._t("ui_tts_requires_module") + '</div>' : ''}
           </div>
 
           ${hasTTS && ttsEnabled && this._speakerProfiles?.length > 0 ? `
@@ -225,15 +225,15 @@ export const NotificationsMixin = (base) => class extends base {
           ` : ''}
 
           <div class="form-group" id="notif-service-group" style="${!hasPush?'display:none':''}">
-            <label class="form-label">Notifikationstjeneste</label>
+            <label class="form-label">${this._t("ui_notif_service")}</label>
             <select class="form-select" id="notif-service">
               ${services.map(s => `<option value="${s}" ${tc.service===s?'selected':''}>${s}</option>`).join('')}
             </select>
           </div>
 
           <div class="dialog-footer">
-            <button class="btn-dialog cancel" data-action="cancel-dialog">Annuller</button>
-            <button class="btn-dialog save" data-action="save-notification-dialog">Gem</button>
+            <button class="btn-dialog cancel" data-action="cancel-dialog">${this._t("ui_cancel")}</button>
+            <button class="btn-dialog save" data-action="save-notification-dialog">${this._t("ui_save")}</button>
           </div>
         </div>
       </div>

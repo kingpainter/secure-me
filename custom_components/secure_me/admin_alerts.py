@@ -31,6 +31,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, NOTIFY_ID_MODULE_ERROR
+from .notification_texts import standard_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -205,7 +206,9 @@ async def async_resolve(
     _dismiss_persistent(hass, key)
     now = time.time() if now is None else now
     if _take_push_slot(hass, now, critical):
-        await _push_admins(hass, f"Løst: {title}", message)
+        await _push_admins(
+            hass, standard_text(hass, "resolved_title", title=title), message
+        )
     return True
 
 

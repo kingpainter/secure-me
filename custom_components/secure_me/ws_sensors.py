@@ -17,6 +17,7 @@ from homeassistant.components.websocket_api.decorators import (
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .notification_texts import standard_text
 from .ws_helpers import _get_coordinator, _get_store
 
 _LOGGER = logging.getLogger(__name__)
@@ -403,7 +404,7 @@ async def ws_save_user(
         connection.send_error(
             msg["id"],
             "code_too_short",
-            "Alarm kode skal være mindst 4 cifre",
+            standard_text(hass, "code_too_short"),
         )
         return
     error = _validate_user(msg["config"])
