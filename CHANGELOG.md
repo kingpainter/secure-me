@@ -1,5 +1,16 @@
 # Secure Me - Changelog
 
+## [3.4.0] - 2026-12-19
+
+### Added
+- Standard notification texts in Danish and English (A-1). Danish is used when Home Assistant's language is Danish, otherwise English. This covers the smoke and water-leak alerts, the escalation, the low-battery digest, the Home Alone door message and the admin push reports.
+
+### Changed
+- Smoke escalation title is "ESCALATED: ..." in English installs (was "ESKALERET: ..."). Danish installs keep "ESKALERET".
+
+### Tests
+- New tests: `test_notification_texts.py`. `test_smoke_ack_and_follow_up.py` expects the English escalation title. CI is authoritative.
+
 ## [3.3.0] - 2026-12-19
 
 ### Added

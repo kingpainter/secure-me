@@ -28,7 +28,7 @@ User notification settings (on each user object):
   tts_quiet_end: int|None    — hour (0-23) end of TTS quiet period
 """
 
-# VERSION = "3.3.0"
+# VERSION = "3.4.0"
 from __future__ import annotations
 
 import logging
@@ -57,6 +57,7 @@ from .const import (
     HOME_ALONE_DEFAULT_ACTION_2,
     PUSH_EVENT,
 )
+from .notification_texts import standard_text
 from .ws_helpers import _get_coordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -226,16 +227,16 @@ def _push_health(
         admin_alerts.resolve_soon(
             hass,
             key=key,
-            title=f"Notifikation via {service}",
-            message="Beskeder kan sendes igen.",
+            title=standard_text(hass, "push_ok_title", service=service),
+            message=standard_text(hass, "push_ok_message"),
         )
     else:
         admin_alerts.alert_soon(
             hass,
             level="error",
             key=key,
-            title=f"Notifikation fejlede: {service}",
-            message=detail or "Kunne ikke sende via servicen.",
+            title=standard_text(hass, "push_failed_title", service=service),
+            message=detail or standard_text(hass, "push_failed_default"),
         )
 
 
@@ -256,13 +257,17 @@ async def _send_push(
     """
     if not isinstance(service, str):
         _LOGGER.error("Invalid notify service %r for '%s'", service, title)
-        _push_health(hass, str(service), False, "Ugyldigt notify-servicenavn.", title)
+        _push_health(
+            hass, str(service), False, standard_text(hass, "invalid_service"), title
+        )
         return False
     try:
         svc_domain, svc_name = service.split(".", 1)
     except ValueError:
         _LOGGER.error("Invalid notify service '%s'", service)
-        _push_health(hass, service, False, "Ugyldigt notify-servicenavn.", title)
+        _push_health(
+            hass, service, False, standard_text(hass, "invalid_service"), title
+        )
         return False
 
     service_data: dict[str, Any] = {"title": title, "message": message}
@@ -281,7 +286,9 @@ async def _send_push(
         _LOGGER.debug("Push sent via %s (critical=%s): %s", service, critical, title)
     except Exception as err:
         _LOGGER.error("Failed to send push via %s: %s", service, err)
-        _push_health(hass, service, False, f"Kald fejlede: {err}", title)
+        _push_health(
+            hass, service, False, standard_text(hass, "call_failed", err=err), title
+        )
         return False
     _push_health(hass, service, True, "", title)
     return True
@@ -560,8 +567,8 @@ async def dispatch_home_alone_door_trigger(
         CONF_HOME_ALONE_ACTION_2, HOME_ALONE_DEFAULT_ACTION_2
     )
 
-    title = "Home Alone Alert"
-    message = f"{sensor_name} was opened."
+    title = standard_text(hass, "home_alone_title")
+    message = standard_text(hass, "home_alone_message", sensor=sensor_name)
 
     # Build push action buttons
     actions = [
@@ -944,10 +951,10 @@ class NotificationDispatcher:
                 entity_id,
             )
             return
-        title = f"FIRE ALERT: {sensor_name}"
+        title = standard_text(self.hass, "smoke_title", sensor=sensor_name)
         context = _alert_context(self.hass, sensor_name, entity_id)
         default_message = _build_message(
-            "FIRE ALERT: Smoke detected by {sensor} in {area}, zone {zone} at {time}. Evacuate immediately!",
+            standard_text(self.hass, "smoke_template"),
             context,
         )
 
@@ -1083,9 +1090,12 @@ class NotificationDispatcher:
             return
         store = _get_store(self.hass)
         users = store.get_users() if store else {}
-        escalated_title = f"ESKALERET: {title}"
-        escalated_message = (
-            f"Ikke kvitteret efter {SMOKE_ESCALATION_SECONDS // 60} min. {message}"
+        escalated_title = standard_text(self.hass, "escalated_title", title=title)
+        escalated_message = standard_text(
+            self.hass,
+            "escalated_message",
+            minutes=SMOKE_ESCALATION_SECONDS // 60,
+            message=message,
         )
         await _send_critical_to_all_users(
             self.hass, store, escalated_title, escalated_message
@@ -1118,10 +1128,10 @@ class NotificationDispatcher:
                 entity_id,
             )
             return
-        title = f"WATER LEAK: {sensor_name}"
+        title = standard_text(self.hass, "water_title", sensor=sensor_name)
         context = _alert_context(self.hass, sensor_name, entity_id)
         default_message = _build_message(
-            "WATER LEAK detected by {sensor} in {area}, zone {zone} at {time}. Shut off water supply immediately!",
+            standard_text(self.hass, "water_template"),
             context,
         )
 
@@ -1184,7 +1194,7 @@ class NotificationDispatcher:
         sensor_list = (
             "\n".join(f"  {b['name']}: {b['level']}%" for b in low)
             if low
-            else "No sensors below threshold."
+            else standard_text(self.hass, "no_low_battery")
         )
         count = str(len(low))
 
@@ -1199,7 +1209,7 @@ class NotificationDispatcher:
             msg = _build_message(
                 notif.get("message", ""), {"sensor_list": sensor_list, "count": count}
             )
-            title = f"Secure Me: {notif.get('name', 'Low Battery Alert')}"
+            title = f"Secure Me: {notif.get('name', standard_text(self.hass, 'low_battery_name'))}"
             channels = notif.get("channels", [CHANNEL_PUSH])
 
             # Send to all users with receive_alerts=True who are not away (A-4)

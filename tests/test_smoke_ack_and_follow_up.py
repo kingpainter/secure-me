@@ -119,7 +119,7 @@ async def test_escalation_reaches_admin_when_not_acked(setup) -> None:
     escalate = _jobs(later, "_escalate_smoke")[0]
     await escalate(None)
     admin_calls = _calls_to(hass, "mobile_b")
-    assert admin_calls and admin_calls[-1]["title"].startswith("ESKALERET: ")
+    assert admin_calls and admin_calls[-1]["title"].startswith("ESCALATED: ")
 
 
 @pytest.mark.asyncio
