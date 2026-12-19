@@ -1,6 +1,6 @@
 """WebSocket API — Module, Notification, Test and Presence commands for Secure Me."""
 
-# VERSION = "3.6.0"
+# VERSION = "3.6.1"
 from __future__ import annotations
 
 import asyncio
@@ -268,7 +268,9 @@ async def ws_test_notification(
     notifications = store.get_notifications()
     notif = notifications.get(msg["notification_id"])
     if not notif:
-        connection.send_error(msg["id"], "not_found", "Notification not found")
+        connection.send_error(
+            msg["id"], "not_found", standard_text(hass, "err_notification_not_found")
+        )
         return
 
     trigger = notif.get("trigger", "")
@@ -596,7 +598,9 @@ async def ws_test_automation(
     automations = store.get_automations()
     auto = automations.get(msg["automation_id"])
     if not auto:
-        connection.send_error(msg["id"], "not_found", "Automation not found")
+        connection.send_error(
+            msg["id"], "not_found", standard_text(hass, "err_automation_not_found")
+        )
         return
 
     # B-24: check every action before running any, so a refused service never
@@ -1415,7 +1419,9 @@ async def ws_run_scheduled_test_now(
         return
     sched = store.get_scheduled_tests().get(msg["test_id"])
     if not sched:
-        connection.send_error(msg["id"], "not_found", "Scheduled test not found")
+        connection.send_error(
+            msg["id"], "not_found", standard_text(hass, "err_scheduled_test_not_found")
+        )
         return
     test_type = sched.get("test_type", "quick")
     result = await _run_test_internal(hass, test_type)
@@ -1539,7 +1545,9 @@ async def ws_save_home_alone_cameras(
     """Save Home Alone Monitor camera selection."""
     store = _get_store(hass)
     if not store:
-        connection.send_error(msg["id"], "not_found", "Store not found")
+        connection.send_error(
+            msg["id"], "not_found", standard_text(hass, "err_store_not_found")
+        )
         return
 
     error = _validate_cameras(msg["cameras"])

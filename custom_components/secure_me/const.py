@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-# VERSION = "3.6.0"
+# VERSION = "3.6.1"
 from homeassistant.const import Platform
 
 # Integration domain
 DOMAIN = "secure_me"
 
 # Version and device info
-VERSION = "3.6.0"
+VERSION = "3.6.1"
 
 # -- Error handling ----------------------------------------------------------
 DEFAULT_RETRY_MAX = 3
@@ -178,9 +178,6 @@ CONF_HOME_ALONE_CAMERA = "home_alone_camera"
 CONF_HOME_ALONE_SPEAKER = "home_alone_tts_speaker"
 CONF_HOME_ALONE_ACTION_1 = "home_alone_action_1"
 CONF_HOME_ALONE_ACTION_2 = "home_alone_action_2"
-
-HOME_ALONE_DEFAULT_ACTION_1 = "Where are you going?"
-HOME_ALONE_DEFAULT_ACTION_2 = "Please close the door."
 
 EVENT_HOME_ALONE_ACTION_1 = "SECURE_ME_HOME_ALONE_ACTION_1"
 EVENT_HOME_ALONE_ACTION_2 = "SECURE_ME_HOME_ALONE_ACTION_2"

@@ -663,5 +663,11 @@
   "ui_fp_too_large": "Billedet er {size} MB — maks er 4 MB.",
   "ui_tst_sensors_offline": "{count} sensor(er) offline — tjek enhedens forbindelse",
   "ui_user_to": "til",
-  "ui_tts_example_enabled": "e.g. Alarmen er aktiveret"
+  "ui_tts_example_enabled": "e.g. Alarmen er aktiveret",
+  "err_notification_not_found": "Notifikation ikke fundet",
+  "err_automation_not_found": "Automatisering ikke fundet",
+  "err_scheduled_test_not_found": "Planlagt test ikke fundet",
+  "err_store_not_found": "Datalageret blev ikke fundet",
+  "err_missing_tag_or_action": "Mangler tag_id eller action",
+  "err_coordinator_not_found": "Koordinator ikke fundet"
 }

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.6.0"
+# VERSION = "3.6.1"
 import asyncio
 import logging
 import time
@@ -17,6 +17,7 @@ from .const import (
     DOMAIN,
     EVENT_READY_TO_ARM_MODES_CHANGED,
 )
+from .notification_texts import standard_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -304,8 +305,6 @@ class ZoneManager:
             CONF_HOME_ALONE_ACTION_2,
             CONF_HOME_ALONE_CAMERA,
             CONF_HOME_ALONE_SPEAKER,
-            HOME_ALONE_DEFAULT_ACTION_1,
-            HOME_ALONE_DEFAULT_ACTION_2,
         )
 
         cfg = self._sensor_configs.get(entity_id, {})
@@ -313,10 +312,10 @@ class ZoneManager:
             CONF_HOME_ALONE_CAMERA: cfg.get(CONF_HOME_ALONE_CAMERA),
             CONF_HOME_ALONE_SPEAKER: cfg.get(CONF_HOME_ALONE_SPEAKER),
             CONF_HOME_ALONE_ACTION_1: cfg.get(
-                CONF_HOME_ALONE_ACTION_1, HOME_ALONE_DEFAULT_ACTION_1
+                CONF_HOME_ALONE_ACTION_1, standard_text(self.hass, "home_alone_action_1")
             ),
             CONF_HOME_ALONE_ACTION_2: cfg.get(
-                CONF_HOME_ALONE_ACTION_2, HOME_ALONE_DEFAULT_ACTION_2
+                CONF_HOME_ALONE_ACTION_2, standard_text(self.hass, "home_alone_action_2")
             ),
         }
 

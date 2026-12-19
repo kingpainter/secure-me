@@ -663,5 +663,11 @@
   "ui_fp_too_large": "Image is {size} MB — max is 4 MB.",
   "ui_tst_sensors_offline": "{count} sensor(s) offline — check the device connection",
   "ui_user_to": "to",
-  "ui_tts_example_enabled": "e.g. Alarm is enabled"
+  "ui_tts_example_enabled": "e.g. Alarm is enabled",
+  "err_notification_not_found": "Notification not found",
+  "err_automation_not_found": "Automation not found",
+  "err_scheduled_test_not_found": "Scheduled test not found",
+  "err_store_not_found": "Store not found",
+  "err_missing_tag_or_action": "Missing tag_id or action",
+  "err_coordinator_not_found": "Coordinator not found"
 }

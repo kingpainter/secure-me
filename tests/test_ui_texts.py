@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from custom_components.secure_me.notification_texts import _TEXTS, ui_texts
+
+FRONTEND = Path(__file__).resolve().parents[1] / "custom_components" / "secure_me" / "frontend"
+_UI_KEY = re.compile(r"""["'](ui_[a-z0-9_]+)["']""")
 
 
 def _hass(language: str) -> MagicMock:
@@ -31,3 +36,13 @@ def test_ui_text_keys_match_in_both_languages() -> None:
     en = {k for k in _TEXTS["en"] if k.startswith("ui_")}
     da = {k for k in _TEXTS["da"] if k.startswith("ui_")}
     assert en == da
+
+
+def test_every_ui_key_used_by_frontend_exists_in_both_languages() -> None:
+    used: set[str] = set()
+    for path in FRONTEND.glob("*.js"):
+        used.update(_UI_KEY.findall(path.read_text(encoding="utf-8")))
+    assert used
+    for lang in ("en", "da"):
+        missing = sorted(key for key in used if key not in _TEXTS[lang])
+        assert not missing, f"{lang} is missing {missing}"

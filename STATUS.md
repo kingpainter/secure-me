@@ -1,6 +1,6 @@
 # Secure Me — Development Status
 
-## Current version: 3.6.0 (2026-12-19)
+## Current version: 3.6.1 (2026-12-20)
 
 Versions 2.3.1, 2.4.0 and 2.5.0 have no separate notes. See CHANGELOG.md for all changes since 2.3.0.
 
@@ -268,6 +268,7 @@ The per-category test table that used to be here was not based on a count and ha
 
 | Version | Date | Key Features |
 |---------|------|--------------|
+| 3.6.1 | 2026-12-20 | Error messages and Home Alone defaults in HA language |
 | 3.6.0 | 2026-12-19 | Low-battery digest time set in the panel |
 | 3.5.0 | 2026-12-19 | Repeats use the user's smoke message; Home Alone buttons in HA language |
 | 3.4.0 | 2026-12-19 | Standard notification texts in Danish and English |

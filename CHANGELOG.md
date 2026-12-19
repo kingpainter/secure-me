@@ -1,5 +1,14 @@
 # Secure Me - Changelog
 
+## [3.6.1] - 2026-12-20
+
+### Changed
+- Error messages for `not_found` responses, the NFC tag import ("Missing tag_id or action") and the system health coordinator message are standard texts, so they follow Home Assistant's language.
+- Home Alone quick-response defaults in the zone setup come from the standard texts, so Danish Home Assistant gets the Danish texts. English is unchanged. The unused `HOME_ALONE_DEFAULT_*` constants are removed.
+
+### Tests
+- New test `test_every_ui_key_used_by_frontend_exists_in_both_languages` in `tests/test_ui_texts.py` checks that every `ui_` key used in `frontend/*.js` exists in both languages. CI is authoritative.
+
 ## [3.6.0] - 2026-12-19
 
 ### Added

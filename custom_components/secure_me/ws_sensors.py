@@ -1,6 +1,6 @@
 """WebSocket API — Sensor, Zone and User commands for Secure Me."""
 
-# VERSION = "3.6.0"
+# VERSION = "3.6.1"
 from __future__ import annotations
 
 import logging
@@ -717,7 +717,11 @@ async def ws_import_nfc_tag(
     requires_pin = msg.get("requires_pin", True)
 
     if not tag_id or not action:
-        connection.send_error(msg["id"], "invalid_params", "Missing tag_id or action")
+        connection.send_error(
+            msg["id"],
+            "invalid_params",
+            standard_text(hass, "err_missing_tag_or_action"),
+        )
         return
 
     # F-2: imported tags are owned by an admin user (first enabled admin).

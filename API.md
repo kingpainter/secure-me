@@ -1,6 +1,6 @@
 # Secure Me — Alarm Control API Contract
 
-> **Version:** 3.6.0
+> **Version:** 3.6.1
 > **Formål:** Formel, versioneret beskrivelse af hvordan eksterne forbrugere
 > (Lovelace-kort, automations, scripts) skal styre og aflæse Secure Me's
 > alarm-entitet. Opdateret i v3.1.2: arm blokeres når en lås, en dør- eller en vinduessensor er utilgængelig (se `secure_me_arm_failed`). Opdateret i v2.5.1: `force` er fjernet fra arm-services, og arm kræver altid en gyldig kode. NFC-tags kræver PIN som standard.
@@ -293,6 +293,7 @@ blev introduceret.
 
 | Version | Dato | Vigtigste ændringer |
 |---------|------|---------------------|
+| 3.6.1 | 2026-12-20 | Ingen API-ændringer. Fejlbeskeder (fx `not_found`) og Home Alone-standardknapper følger Home Assistants sprog. |
 | 3.6.0 | 2026-12-19 | Nyt admin-kommando `secure_me/save_low_battery_digest_time` (`time` som HH:MM). `get_notifications` returnerer også `low_battery_digest_time`. |
 | 3.5.0 | 2026-12-19 | Ingen API-ændringer. Gentagelser og eskalering bruger brugerens egen røgbesked, hvis den er sat. |
 | 3.4.0 | 2026-12-19 | Ingen API-ændringer. Standardtekster for notifikationer følger Home Assistants sprog (dansk eller engelsk). |

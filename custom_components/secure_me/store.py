@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.6.0"
+# VERSION = "3.6.1"
 import asyncio
 import base64
 import concurrent.futures

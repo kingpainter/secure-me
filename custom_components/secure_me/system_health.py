@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# VERSION = "3.6.0"
+# VERSION = "3.6.1"
 import logging
 from typing import Any
 
@@ -10,6 +10,7 @@ from homeassistant.components import system_health
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
+from .notification_texts import standard_text
 from .ws_helpers import _get_coordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ async def system_health_info(hass: HomeAssistant) -> dict[str, Any]:
         if coordinator is None:
             return {
                 "integration_loaded": False,
-                "error": "Coordinator not found",
+                "error": standard_text(hass, "err_coordinator_not_found"),
             }
 
         # Basic state

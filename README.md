@@ -2,14 +2,14 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![HA Version](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-blue)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-3.6.0-green)](https://github.com/kingpainter/secure-me/releases)
+[![Version](https://img.shields.io/badge/version-3.6.1-green)](https://github.com/kingpainter/secure-me/releases)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-400%2B-brightgreen)](tests/)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-blue)](https://www.python.org/)
 
 A comprehensive alarm system integration for Home Assistant with multi-zone support, 6 smart modules, NFC tag authentication, an interactive floorplan, advanced automation engine, and a modern configuration panel.
 
-**Version 3.6.0** is the current release. Version 3.0.0 has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
+**Version 3.6.1** is the current release. Version 3.0.0 has breaking changes: `secure_me.trigger` requires a code, the `force` option is removed, and Home Alone and smoke behaviour changed. See CHANGELOG. NFC tags can authenticate without a PIN per tag, but require a PIN by default. **Version 2.0+** features a complete engine-based architecture with pure state machines for offline testing, strict type hints, and 80%+ test coverage.
 
 ---
 
@@ -429,6 +429,7 @@ The countdown updates every second. If it jumps (e.g. 30 → 25), this is by des
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
 Key versions:
+- **v3.6.1** (2026-12-20): Error messages and Home Alone defaults follow Home Assistant's language.
 - **v3.6.0** (2026-12-19): Low-battery digest time can be set in the Notifications tab.
 - **v3.5.0** (2026-12-19): Repeats and escalation use the user's smoke message; Home Alone buttons follow HA language; smoother delay sliders.
 - **v3.4.0** (2026-12-19): Standard notification texts follow Home Assistant's language (Danish or English).
@@ -460,7 +461,7 @@ Key versions:
 MIT License — see [LICENSE](LICENSE) for details.
 
 **Developer:** KingPainter
-**Version:** 3.6.0
+**Version:** 3.6.1
 **Repository:** [github.com/kingpainter/secure-me](https://github.com/kingpainter/secure-me)
 **Python:** 3.13+
 **Tests:** 41 test files (CI is authoritative for count and coverage)
